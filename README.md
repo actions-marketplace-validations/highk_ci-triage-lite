@@ -28,6 +28,7 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
   - missing environment variables/secrets
   - Docker build failures
   - lint/typecheck failures
+  - Tailwind CSS v4 migration failures
   - network/registry failures
 - Writes a GitHub step summary
 - Optionally posts or updates a pull request comment

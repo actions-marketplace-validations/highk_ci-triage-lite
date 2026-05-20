@@ -1,0 +1,25 @@
+Run npm run ci
+
+> tailwind-g-watch@0.0.8 ci
+> npm test && npm run test:pack
+
+> tailwind-g-watch@0.0.8 test
+> npm run test:help && npm run test:build
+
+> tailwind-g-watch@0.0.8 test:help
+> node bin/cli.js --help && node scripts/watch.js --help
+
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+The CommonJS Node.js API is deprecated. See https://stylelint.io/migration-guide/to-16
+node:internal/modules/cjs/loader:657
+      throw e;
+      ^
+
+Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './nesting/index.js' is not defined by "exports" in /home/runner/work/tailwind-g-watch/tailwind-g-watch/node_modules/tailwindcss/package.json
+    at exportsNotFound (node:internal/modules/esm/resolve:314:10)
+    at packageExportsResolve (node:internal/modules/esm/resolve:661:9)
+
+Node.js v22.22.2
+##[error]Process completed with exit code 1.

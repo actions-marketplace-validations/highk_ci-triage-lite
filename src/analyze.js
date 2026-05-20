@@ -2,6 +2,17 @@ const DEFAULT_MAX_LINES = 160;
 
 const RULES = [
   {
+    type: "tailwind-v4-migration",
+    severity: "high",
+    patterns: [
+      /ERR_PACKAGE_PATH_NOT_EXPORTED/i,
+      /Package subpath ['"].*nesting\/index\.js['"] is not defined by ["']exports["']/i,
+      /node_modules\/tailwindcss\/package\.json/i
+    ],
+    cause: "Tailwind CSS v4 no longer exports the v3 nesting subpath used by the current PostCSS setup.",
+    next: "Replace the v3 `tailwindcss/nesting/index.js` import and PostCSS wiring with Tailwind v4-compatible packages such as `@tailwindcss/postcss`, or pin Tailwind v3 until the migration is complete."
+  },
+  {
     type: "dependency-install",
     severity: "high",
     patterns: [
@@ -249,6 +260,44 @@ export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, 
   };
 }
 
+function analysisSignature(analysis) {
+  const anchor = analysis.relevantLines.find((line) => (
+    /Error \[[A-Z0-9_]+\]/.test(line)
+    || /npm ERR!/i.test(line)
+    || /ERR_PNPM/i.test(line)
+    || /TimeoutError/i.test(line)
+    || /AssertionError/i.test(line)
+    || /TS\d{4}/.test(line)
+    || /failed to solve/i.test(line)
+  )) || analysis.relevantLines[0] || "";
+
+  return [
+    analysis.type,
+    analysis.cause,
+    analysis.next,
+    anchor.replace(/Node\.js v\d+\.\d+\.\d+/g, "Node.js vX")
+  ].join("\n");
+}
+
+function groupAnalyses(analyses) {
+  const groups = [];
+  const indexes = new Map();
+
+  for (const analysis of analyses) {
+    const signature = analysisSignature(analysis);
+    const existingIndex = indexes.get(signature);
+    if (existingIndex !== undefined) {
+      groups[existingIndex].alsoSeenIn.push(analysis.jobName);
+      continue;
+    }
+
+    indexes.set(signature, groups.length);
+    groups.push({ primary: analysis, alsoSeenIn: [] });
+  }
+
+  return groups;
+}
+
 export function renderMarkdown({ analyses, aiSummary }) {
   const parts = [
     "<!-- ci-triage-lite -->",
@@ -257,7 +306,7 @@ export function renderMarkdown({ analyses, aiSummary }) {
     "A failed workflow was triaged from the most relevant log lines."
   ];
 
-  for (const analysis of analyses) {
+  for (const { primary: analysis, alsoSeenIn } of groupAnalyses(analyses)) {
     parts.push(
       "",
       `### ${analysis.jobName}`,
@@ -266,7 +315,14 @@ export function renderMarkdown({ analyses, aiSummary }) {
       `- **Severity:** ${analysis.severity}`,
       `- **Confidence:** ${analysis.confidence}`,
       `- **Likely cause:** ${analysis.cause}`,
-      `- **Next action:** ${analysis.next}`,
+      `- **Next action:** ${analysis.next}`
+    );
+
+    if (alsoSeenIn.length > 0) {
+      parts.push(`- **Also seen in:** ${alsoSeenIn.join(", ")}`);
+    }
+
+    parts.push(
       "",
       "<details>",
       "<summary>Relevant log lines</summary>",

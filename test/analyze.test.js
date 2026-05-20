@@ -32,6 +32,20 @@ test("classifies npm dependency resolution failures", () => {
   assert.match(result.cause, /dependency/i);
 });
 
+test("classifies Tailwind v4 nesting export failures", () => {
+  const result = analyzeJobLog({
+    jobName: "test / node 22",
+    logText: fixture("tailwind-v4-nesting-export.log")
+  });
+
+  assert.equal(result.type, "tailwind-v4-migration");
+  assert.equal(result.severity, "high");
+  assert.equal(result.confidence, "high");
+  assert.match(result.cause, /Tailwind CSS v4/);
+  assert.match(result.next, /@tailwindcss\/postcss/);
+  assert.match(result.relevantLines.join("\n"), /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+});
+
 test("classifies missing secret or environment failures", () => {
   const result = analyzeJobLog({
     jobName: "deploy",
@@ -73,6 +87,22 @@ test("renders reusable markdown comment marker", () => {
   assert.match(markdown, /<!-- ci-triage-lite -->/);
   assert.match(markdown, /dependency-install/);
   assert.match(markdown, /Relevant log lines/);
+});
+
+test("deduplicates repeated matrix failures in markdown", () => {
+  const node18 = analyzeJobLog({
+    jobName: "test / node 18",
+    logText: fixture("tailwind-v4-nesting-export.log").replace("Node.js v22.22.2", "Node.js v18.20.8")
+  });
+  const node22 = analyzeJobLog({
+    jobName: "test / node 22",
+    logText: fixture("tailwind-v4-nesting-export.log")
+  });
+  const markdown = renderMarkdown({ analyses: [node18, node22] });
+
+  assert.match(markdown, /### test \/ node 18/);
+  assert.match(markdown, /\*\*Also seen in:\*\* test \/ node 22/);
+  assert.doesNotMatch(markdown, /### test \/ node 22/);
 });
 
 test("normalizes GitHub log timestamps and ANSI escape sequences", () => {
