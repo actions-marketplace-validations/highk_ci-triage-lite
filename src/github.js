@@ -1,8 +1,16 @@
 import fs from "node:fs/promises";
 
 export function readInput(name, fallback = "") {
-  const key = `INPUT_${name.replace(/ /g, "_").replace(/-/g, "_").toUpperCase()}`;
-  return process.env[key] || fallback;
+  const candidates = [
+    `INPUT_${name.replace(/ /g, "_").toUpperCase()}`,
+    `INPUT_${name.replace(/ /g, "_").replace(/-/g, "_").toUpperCase()}`
+  ];
+
+  for (const key of candidates) {
+    if (process.env[key]) return process.env[key];
+  }
+
+  return fallback;
 }
 
 export async function readEvent() {
@@ -47,10 +55,7 @@ export async function listFailedJobs({ token, owner, repo, runId }) {
 }
 
 export async function fetchJobLog({ token, owner, repo, jobId }) {
-  return githubFetch(`/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`, {
-    token,
-    accept: "text/plain"
-  });
+  return githubFetch(`/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`, { token });
 }
 
 export async function upsertPrComment({ token, owner, repo, issueNumber, body, mode }) {
