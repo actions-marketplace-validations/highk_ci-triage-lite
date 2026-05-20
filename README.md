@@ -122,6 +122,7 @@ Set `fail-on-error: true` if you prefer strict behavior.
 - Add project-specific `redact-patterns` for internal hostnames, customer identifiers, or secrets.
 - If `openai-api-key` is not provided, no AI provider is called.
 - If `openai-api-key` is provided, the extracted relevant log lines are sent to the configured OpenAI-compatible endpoint.
+- This repository does not include its own workflow files because GitHub Marketplace requires an action repository to avoid workflow files.
 
 ## Local Development
 
@@ -129,6 +130,8 @@ Set `fail-on-error: true` if you prefer strict behavior.
 npm test
 npm run lint
 ```
+
+For end-to-end dogfooding, use a separate test repository and add the workflow from the Usage section.
 
 ## Product Direction
 

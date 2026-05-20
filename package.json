@@ -1,6 +1,6 @@
 {
   "name": "ci-triage-lite",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A local-first GitHub Action that summarizes failed CI logs into actionable PR comments.",
   "type": "module",
   "private": true,
