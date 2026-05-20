@@ -1,0 +1,87 @@
+name: CI Failure Audit request
+description: Request help reviewing recurring GitHub Actions failures.
+title: "[Audit]: "
+labels:
+  - ci-failure-audit
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for public CI failure audit requests.
+
+        If your logs, repository, or business context are private, email `astrail.tools@gmail.com` instead and include a short summary of what you need.
+
+  - type: input
+    id: repository
+    attributes:
+      label: Repository
+      description: Link to the repository or organization where CI is failing.
+      placeholder: https://github.com/owner/repo
+    validations:
+      required: true
+
+  - type: dropdown
+    id: visibility
+    attributes:
+      label: Repository visibility
+      options:
+        - Public
+        - Private
+        - Mixed / organization-level
+    validations:
+      required: true
+
+  - type: textarea
+    id: workflows
+    attributes:
+      label: Workflows involved
+      description: List the GitHub Actions workflow names or YAML files involved.
+      placeholder: |
+        - CI: .github/workflows/ci.yml
+        - E2E: .github/workflows/e2e.yml
+    validations:
+      required: true
+
+  - type: textarea
+    id: recent_failures
+    attributes:
+      label: Recent failed runs
+      description: Link to public failed runs or summarize the private failures.
+      placeholder: |
+        https://github.com/owner/repo/actions/runs/123
+        https://github.com/owner/repo/actions/runs/456
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_help
+    attributes:
+      label: What would be useful?
+      description: Describe the outcome you want from a CI failure audit.
+      placeholder: |
+        - Identify recurring failure classes
+        - Add CI Triage Lite to one workflow
+        - Add custom rules for known project-specific failures
+        - Reduce noisy logs
+    validations:
+      required: true
+
+  - type: dropdown
+    id: paid_audit
+    attributes:
+      label: Are you interested in a fixed-price audit?
+      options:
+        - Yes
+        - Maybe
+        - No, open-source guidance only
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: access
+    attributes:
+      label: Access notes
+      options:
+        - label: I can provide public log links or sanitized logs.
+        - label: I can grant temporary repository access if needed.
+        - label: I need to discuss private details by email.

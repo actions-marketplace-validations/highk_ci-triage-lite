@@ -46,6 +46,18 @@ Typical turnaround:
 
 `1-3 business days` after access is available.
 
+## Contact
+
+Public repository:
+
+Open a CI Failure Audit request:
+
+https://github.com/highk/ci-triage-lite/issues/new?template=ci_failure_audit.yml
+
+Private repository, private logs, or paid audit inquiry:
+
+Email `astrail.tools@gmail.com`
+
 ## Optional Monthly Follow-Up
 
 Price:
@@ -112,5 +124,9 @@ I noticed your repo has recurring GitHub Actions failures. I built a small open-
 I am offering a few fixed-price CI failure audits while validating the workflow. The deliverable is simple: I review recent failures, install the triage Action on one workflow, add useful custom rules, and send a short remediation list.
 
 Repo: https://github.com/highk/ci-triage-lite
+
+Audit request: https://github.com/highk/ci-triage-lite/issues/new?template=ci_failure_audit.yml
+
+Private details: astrail.tools@gmail.com
 
 Would that be useful for your team?

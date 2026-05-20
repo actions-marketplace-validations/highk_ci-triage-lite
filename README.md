@@ -237,6 +237,12 @@ The open-source Action should remain useful on its own. The paid product path is
 
 Before a hosted product, the practical validation path is a fixed-price CI failure audit/setup service. See [docs/service-offer.md](docs/service-offer.md).
 
+## CI Failure Audit Requests
+
+For public repositories, open a [CI Failure Audit request](https://github.com/highk/ci-triage-lite/issues/new?template=ci_failure_audit.yml).
+
+For private repositories, private logs, or paid audit inquiries, email `astrail.tools@gmail.com`.
+
 ## License
 
 MIT
