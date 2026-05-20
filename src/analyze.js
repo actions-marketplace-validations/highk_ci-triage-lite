@@ -156,11 +156,15 @@ const NOISE = [
 ];
 
 const ANSI_PATTERN = /[\u001B\u009B][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[a-zA-Z\d]*)*)?\u0007)|(?:(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))/g;
+const CARET_ANSI_PATTERN = /\^\[\[[0-9;]*[A-Za-z]/g;
+const GH_CLI_LOG_PREFIX_PATTERN = /^[^\t\r\n]+\t[^\t\r\n]+\t(?=\d{4}-\d{2}-\d{2}T)/;
 const GITHUB_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\s+/;
 
 export function normalizeLogLine(line) {
   return line
     .replace(ANSI_PATTERN, "")
+    .replace(CARET_ANSI_PATTERN, "")
+    .replace(GH_CLI_LOG_PREFIX_PATTERN, "")
     .replace(GITHUB_TIMESTAMP_PATTERN, "")
     .trimEnd();
 }

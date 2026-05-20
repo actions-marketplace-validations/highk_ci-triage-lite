@@ -195,3 +195,8 @@ test("normalizes GitHub log timestamps and ANSI escape sequences", () => {
   const line = "2026-05-20T15:45:44.4767145Z \u001b[36;1mecho \"TimeoutError\"\u001b[0m";
   assert.equal(normalizeLogLine(line), "echo \"TimeoutError\"");
 });
+
+test("normalizes gh run view job prefixes and caret-rendered ANSI escapes", () => {
+  const line = "nightly-test (2)\tUNKNOWN STEP\t2026-05-20T02:01:15.3533423Z     ^[[2m  - waiting for getByTestId('todo-item')^[[22m";
+  assert.equal(normalizeLogLine(line), "- waiting for getByTestId('todo-item')");
+});
