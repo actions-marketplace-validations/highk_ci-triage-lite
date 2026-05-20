@@ -93,6 +93,7 @@ CI Triage Lite is most useful when a repository has repeated CI failures where o
 
 - Built-in rules are strongest for GitHub Actions, Node.js, TypeScript, package managers, Playwright, lint/typecheck, repository policy checks, and common infrastructure/security tooling.
 - Deterministic rules can be wrong or too generic when a project has unusual log formats. Use `.ci-triage-lite.yml` for project-specific recurring failures.
+- `unknown` is not treated as a product failure by itself. CI Triage Lite should prefer `unknown` over a confident-looking but weak classification when the log only has generic cancellation, success, or follow-on cleanup messages.
 - Redaction covers common token shapes and user-provided regex patterns. It is not a complete secret scanner.
 - Custom rule config intentionally supports a small YAML subset, not full YAML. Avoid multiline values, anchors, nested objects, and advanced YAML syntax.
 

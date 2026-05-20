@@ -294,11 +294,10 @@ const RULES = [
     severity: "medium",
     patterns: [
       /Some of the required to succeed jobs failed/i,
-      /required .* jobs failed/i,
-      /The operation was canceled/i
+      /required .* jobs failed/i
     ],
-    cause: "A workflow gate failed because an upstream required job failed or the run was canceled.",
-    next: "Open the upstream failed job named by the gate or rerun the workflow if the job was canceled before changing code."
+    cause: "A workflow gate failed because one or more upstream required jobs failed.",
+    next: "Open the upstream failed job named by the gate before changing code."
   },
   {
     type: "iac-validation",
@@ -337,6 +336,11 @@ const RULES = [
       /\d+\s+(?:LOW|MEDIUM|HIGH|CRITICAL)\b/i,
       /\bCVE-\d{4}-\d+\b/i,
       /vulnerabilit(?:y|ies) (?:found|detected)/i
+    ],
+    excludePatterns: [
+      /No vulnerabilit(?:y|ies) found/i,
+      /0 vulnerabilit(?:y|ies) found/i,
+      /No (?:OS package|language-specific|application dependency )?vulnerabilit(?:y|ies) detected/i
     ],
     cause: "A security scanner found vulnerabilities or policy-blocking findings.",
     next: "Review the scanner report, update or suppress affected packages/images according to repository policy, and rerun the scan."
@@ -465,6 +469,7 @@ const TYPE_PRIORITY = new Map([
   ["missing-secret-or-env", 30],
   ["artifact-upload-missing-files", 25],
   ["workflow-gate-failure", 24],
+  ["network-or-registry", 32],
   ["dependency-security-audit", 30],
   ["dependency-install", 20],
   ["lint-or-typecheck", 20],
@@ -522,7 +527,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     if (/FAILURE: Build failed with an exception|BUILD FAILED in|Failed to execute goal|\[ERROR\] The requested profiles|MissingProfilesException|error MSB\d{4}|Failed to restore project/i.test(line)) score += 6;
     if (/CodeQL job status was configuration error|Analysis upload status is failed|Uploading failed SARIF file|codeql-failed-run\.sarif/i.test(line)) score += 6;
     if (/No files were found with the provided path|No artifacts will be uploaded|Multiple search paths detected|Path does not exist:/i.test(line)) score += 5;
-    if (/Some of the required to succeed jobs failed|required .* jobs failed|The operation was canceled/i.test(line)) score += 5;
+    if (/Some of the required to succeed jobs failed|required .* jobs failed/i.test(line)) score += 5;
     if (/Terraform exited with code|OpenTofu exited with code|Failure during .*\/(?:tofu|terraform) call|\b(?:terraform|tofu) fmt\b.*(?:-check|-diff)|terraform_unused_declarations|\btflint\b/i.test(line)) score += 6;
     if (/BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)|\b(?:Grype|Trivy|Snyk)\b|\bCVE-\d{4}-\d+\b|vulnerabilit(?:y|ies) (?:found|detected)/i.test(line)) score += 6;
     if (/rubocop|markdownlint|error MD\d{3}\/|golangci-lint|ruff (?:format|check)|\bmypy\b|SonarScanner execution/i.test(line)) score += 5;
@@ -565,13 +570,33 @@ export function classifyFailure(lines, customRules = []) {
   const matches = [];
 
   for (const rule of [...customRules, ...RULES]) {
+    if (rule.excludePatterns?.some((pattern) => pattern.test(text))) continue;
     const hitCount = rule.patterns.filter((pattern) => pattern.test(text)).length;
     if (hitCount >= (rule.minHits || 1)) {
       matches.push({ ...rule, hitCount });
     }
   }
 
-  matches.sort((a, b) => {
+  const filteredMatches = matches.filter((match) => {
+    if (
+      match.type === "artifact-upload-missing-files"
+      && matches.some((candidate) => candidate.type === "test-failure" || candidate.type === "playwright-failure")
+    ) {
+      return false;
+    }
+
+    if (
+      match.type === "dependency-install"
+      && matches.some((candidate) => candidate.type === "network-or-registry")
+      && /\b(?:ECONNRESET|ETIMEDOUT|ENOTFOUND|503 Service Unavailable)\b/i.test(text)
+    ) {
+      return false;
+    }
+
+    return true;
+  });
+
+  filteredMatches.sort((a, b) => {
     if (a.source === "custom" && b.source !== "custom") return -1;
     if (a.source !== "custom" && b.source === "custom") return 1;
     if (a.hitCount === b.hitCount) {
@@ -580,7 +605,7 @@ export function classifyFailure(lines, customRules = []) {
     return b.hitCount - a.hitCount;
   });
 
-  if (matches.length === 0) {
+  if (filteredMatches.length === 0) {
     return {
       type: "unknown",
       severity: "medium",
@@ -590,7 +615,7 @@ export function classifyFailure(lines, customRules = []) {
     };
   }
 
-  const best = matches[0];
+  const best = filteredMatches[0];
   const classification = {
     type: best.type,
     severity: best.severity,
@@ -659,6 +684,17 @@ function applyContextHints(classification, text) {
       ...classification,
       context: "Tailwind CSS v4 migration likely",
       next: "Check the import path, package exports, and package version compatibility. For Tailwind CSS v4, replace the v3 `tailwindcss/nesting/index.js` import and PostCSS wiring with `@tailwindcss/postcss`, or pin Tailwind CSS v3 until the migration is complete."
+    };
+  }
+
+  if (
+    classification.type === "repository-policy-check"
+    && /coverage.*threshold|failedThreshold/i.test(text)
+  ) {
+    return {
+      ...classification,
+      context: "coverage threshold",
+      next: "Open the coverage report, identify the files or lines below threshold, and add tests or adjust the repository coverage policy before rerunning CI."
     };
   }
 
@@ -830,8 +866,7 @@ const PRIMARY_EVIDENCE_PATTERNS = {
   ],
   "workflow-gate-failure": [
     /Some of the required to succeed jobs failed/i,
-    /required .* jobs failed/i,
-    /The operation was canceled/i
+    /required .* jobs failed/i
   ],
   "iac-validation": [
     /Terraform exited with code \d+/i,
@@ -924,7 +959,7 @@ function analysisSignature(analysis) {
     || /FAILURE: Build failed with an exception|BUILD FAILED in|Failed to execute goal|MissingProfilesException|error MSB\d{4}|Failed to restore project/i.test(line)
     || /CodeQL job status was configuration error|Analysis upload status is failed|Uploading failed SARIF file|codeql-failed-run\.sarif/i.test(line)
     || /No files were found with the provided path|No artifacts will be uploaded|Path does not exist:/i.test(line)
-    || /Some of the required to succeed jobs failed|required .* jobs failed|The operation was canceled/i.test(line)
+    || /Some of the required to succeed jobs failed|required .* jobs failed/i.test(line)
     || /Terraform exited with code|OpenTofu exited with code|terraform_unused_declarations|Failure during .*\/(?:tofu|terraform) call/i.test(line)
     || /BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)|\bCVE-\d{4}-\d+\b/i.test(line)
     || /version solving has failed|because Gemfile depends on|Your requirements could not be resolved/i.test(line)

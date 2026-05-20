@@ -263,6 +263,19 @@ test("classifies security scanner findings", () => {
   assert.match(result.relevantLines.join("\n"), /BUILD FAILED: Found 12 HIGH/);
 });
 
+test("does not classify clean security scanner output as a finding", () => {
+  const result = analyzeJobLog({
+    jobName: "trivy",
+    logText: `
+Run trivy image
+Trivy scan completed
+No vulnerabilities found
+`
+  });
+
+  assert.equal(result.type, "unknown");
+});
+
 test("classifies Ruby Bundler dependency resolution failures", () => {
   const result = analyzeJobLog({
     jobName: "rubocop",
@@ -329,6 +342,24 @@ test("classifies missing artifact upload outputs", () => {
   assert.match(result.relevantLines.join("\n"), /No artifacts will be uploaded/);
 });
 
+test("prefers test failure over follow-on missing artifact upload output", () => {
+  const result = analyzeJobLog({
+    jobName: "test-and-upload",
+    logText: `
+Run npm test
+Tests: 1 failed, 12 passed
+Expected true
+Received false
+Run actions/upload-artifact@v4
+No files were found with the provided path: ./test-results
+No artifacts will be uploaded.
+`
+  });
+
+  assert.equal(result.type, "test-failure");
+  assert.match(result.next, /failing test|assertion/i);
+});
+
 test("classifies workflow gate failures", () => {
   const result = analyzeJobLog({
     jobName: "merge-gate",
@@ -336,7 +367,19 @@ test("classifies workflow gate failures", () => {
   });
 
   assert.equal(result.type, "workflow-gate-failure");
-  assert.match(result.next, /upstream failed job|canceled/);
+  assert.match(result.next, /upstream failed job/);
+});
+
+test("does not treat a generic canceled operation as a workflow gate root cause", () => {
+  const result = analyzeJobLog({
+    jobName: "build",
+    logText: `
+Run build
+The operation was canceled.
+`
+  });
+
+  assert.equal(result.type, "unknown");
 });
 
 test("classifies pytest notebook failures as test failures", () => {
@@ -448,6 +491,35 @@ test("classifies npm test runtime errors and filters checkout noise", () => {
   assert.match(result.relevantLines.join("\n"), /Intentional OpenAI dogfood failure/);
   assert.doesNotMatch(result.relevantLines.join("\n"), /hint: Using 'master'/);
   assert.doesNotMatch(result.relevantLines.join("\n"), /\[command\]\/usr\/bin\/git/);
+});
+
+test("classifies npm network resets as network failures instead of dependency installs", () => {
+  const result = analyzeJobLog({
+    jobName: "install",
+    logText: `
+Run npm ci
+npm error code ECONNRESET
+npm error network aborted while fetching https://registry.npmjs.org/react
+`
+  });
+
+  assert.equal(result.type, "network-or-registry");
+  assert.match(result.next, /retry once/);
+});
+
+test("adds coverage-specific context and next action to coverage threshold policy failures", () => {
+  const result = analyzeJobLog({
+    jobName: "coverage",
+    logText: `
+Run coverage gate
+ERROR failedThreshold: global branch coverage threshold is 80 but actual is 72
+`
+  });
+
+  assert.equal(result.type, "repository-policy-check");
+  assert.equal(result.context, "coverage threshold");
+  assert.match(result.next, /coverage report/);
+  assert.doesNotMatch(result.next, /metadata|title|changelog/);
 });
 
 test("redacts common secrets and custom patterns", () => {
