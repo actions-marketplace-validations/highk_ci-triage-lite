@@ -1,0 +1,36 @@
+name: CI Triage Lite
+description: Summarize failed GitHub Actions logs into root-cause hints and next actions.
+author: highk
+branding:
+  icon: activity
+  color: blue
+inputs:
+  github-token:
+    description: GitHub token used to read workflow logs and post PR comments.
+    required: true
+    default: ${{ github.token }}
+  openai-api-key:
+    description: Optional OpenAI-compatible API key for AI-assisted summaries.
+    required: false
+  openai-base-url:
+    description: OpenAI-compatible base URL.
+    required: false
+    default: https://api.openai.com/v1
+  model:
+    description: Model to use when openai-api-key is provided.
+    required: false
+    default: gpt-5.4-mini
+  max-log-lines:
+    description: Maximum number of relevant log lines to keep per failed job.
+    required: false
+    default: "160"
+  comment-mode:
+    description: PR comment behavior. One of new, update, summary-only.
+    required: false
+    default: update
+  redact-patterns:
+    description: Newline-separated regular expressions to redact from logs before analysis.
+    required: false
+runs:
+  using: node20
+  main: src/index.js

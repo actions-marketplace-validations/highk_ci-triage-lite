@@ -1,0 +1,64 @@
+import { analyzeJobLog, renderMarkdown } from "./analyze.js";
+import { summarizeWithOpenAI } from "./openai.js";
+import {
+  appendStepSummary,
+  fetchJobLog,
+  getRepo,
+  listFailedJobs,
+  readEvent,
+  readInput,
+  upsertPrComment
+} from "./github.js";
+
+async function main() {
+  const token = readInput("github-token");
+  const apiKey = readInput("openai-api-key");
+  const baseUrl = readInput("openai-base-url", "https://api.openai.com/v1");
+  const model = readInput("model", "gpt-5.4-mini");
+  const maxLogLines = Number(readInput("max-log-lines", "160"));
+  const commentMode = readInput("comment-mode", "update");
+  const redactPatterns = readInput("redact-patterns", "").split(/\r?\n/).filter(Boolean);
+  const runId = process.env.GITHUB_RUN_ID;
+
+  if (!token) throw new Error("github-token is required.");
+  if (!runId) throw new Error("GITHUB_RUN_ID is required.");
+
+  const { owner, repo } = getRepo();
+  const event = await readEvent();
+  const issueNumber = event.pull_request?.number;
+  const failedJobs = await listFailedJobs({ token, owner, repo, runId });
+
+  if (failedJobs.length === 0) {
+    await appendStepSummary("## CI Triage Lite\n\nNo failed jobs found for this workflow run.\n");
+    return;
+  }
+
+  const analyses = [];
+  for (const job of failedJobs) {
+    const logText = await fetchJobLog({ token, owner, repo, jobId: job.id });
+    analyses.push(analyzeJobLog({
+      jobName: job.name,
+      logText,
+      maxLines: maxLogLines,
+      redactPatterns
+    }));
+  }
+
+  let aiSummary = "";
+  if (apiKey) {
+    try {
+      aiSummary = await summarizeWithOpenAI({ apiKey, baseUrl, model, analyses });
+    } catch (error) {
+      aiSummary = `AI summary failed: \`${error.message}\``;
+    }
+  }
+
+  const markdown = renderMarkdown({ analyses, aiSummary });
+  await appendStepSummary(markdown);
+  await upsertPrComment({ token, owner, repo, issueNumber, body: markdown, mode: commentMode });
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

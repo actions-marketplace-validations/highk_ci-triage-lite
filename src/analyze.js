@@ -1,0 +1,242 @@
+const DEFAULT_MAX_LINES = 160;
+
+const RULES = [
+  {
+    type: "dependency-install",
+    severity: "high",
+    patterns: [
+      /npm ERR!/i,
+      /ERR_PNPM_/i,
+      /yarn install.*failed/i,
+      /Could not resolve dependency/i,
+      /No matching version found/i
+    ],
+    cause: "Package installation or dependency resolution failed.",
+    next: "Re-run the package-manager command locally, inspect the lockfile diff, and verify registry/auth configuration."
+  },
+  {
+    type: "test-failure",
+    severity: "high",
+    patterns: [
+      /FAIL\s+[\w./-]+/i,
+      /failed tests?/i,
+      /AssertionError/i,
+      /Expected .* Received/i,
+      /Tests:\s+\d+\s+failed/i
+    ],
+    cause: "One or more automated tests failed.",
+    next: "Run the named failing test locally, inspect the assertion output, and confirm whether the product behavior or test expectation changed."
+  },
+  {
+    type: "playwright-failure",
+    severity: "high",
+    patterns: [
+      /@playwright\/test/i,
+      /TimeoutError:.*locator/i,
+      /expect\(.*\)\.toBeVisible/i,
+      /browserType\.launch/i,
+      /playwright test/i
+    ],
+    cause: "A Playwright browser test failed or timed out.",
+    next: "Open the trace/video if available, check selector stability, and reproduce with the same browser/project config."
+  },
+  {
+    type: "missing-secret-or-env",
+    severity: "high",
+    patterns: [
+      /Missing required.*(env|secret|environment)/i,
+      /process\.env\.[A-Z0-9_]+.*undefined/i,
+      /The.*secret.*was not found/i,
+      /Environment variable .* is required/i
+    ],
+    cause: "A required secret or environment variable appears to be missing.",
+    next: "Check repository/environment secrets and confirm the workflow exposes the variable to the failing step."
+  },
+  {
+    type: "docker-build",
+    severity: "medium",
+    patterns: [
+      /docker build/i,
+      /failed to solve/i,
+      /executor failed running/i,
+      /COPY failed/i,
+      /no such file or directory/i
+    ],
+    cause: "Docker build or image setup failed.",
+    next: "Check Dockerfile paths, build context, base image availability, and the exact failing layer."
+  },
+  {
+    type: "lint-or-typecheck",
+    severity: "medium",
+    patterns: [
+      /eslint/i,
+      /prettier/i,
+      /tsc .* exited/i,
+      /Type .* is not assignable/i,
+      /TS\d{4}/
+    ],
+    cause: "Linting, formatting, or type checking failed.",
+    next: "Run the same lint/typecheck command locally and fix the first reported diagnostic before re-running CI."
+  },
+  {
+    type: "network-or-registry",
+    severity: "medium",
+    patterns: [
+      /ETIMEDOUT/i,
+      /ECONNRESET/i,
+      /ENOTFOUND/i,
+      /rate limit/i,
+      /503 Service Unavailable/i
+    ],
+    cause: "The job likely hit a network, registry, or external-service failure.",
+    next: "Check whether the dependency endpoint is healthy, then retry once before changing code."
+  }
+];
+
+const NOISE = [
+  /##\[group\]/,
+  /##\[endgroup\]/,
+  /^Run /,
+  /^shell:/,
+  /^env:/,
+  /Download action repository/i,
+  /Post job cleanup/i
+];
+
+export function redactText(text, patterns = []) {
+  let redacted = text;
+  for (const pattern of patterns) {
+    if (!pattern.trim()) continue;
+    try {
+      redacted = redacted.replace(new RegExp(pattern, "g"), "[redacted]");
+    } catch {
+      redacted = redacted.replaceAll(pattern, "[redacted]");
+    }
+  }
+  redacted = redacted.replace(/(ghp|github_pat|sk-[A-Za-z0-9_-]{8,})[A-Za-z0-9_-]*/g, "[redacted]");
+  redacted = redacted.replace(/(token|password|secret|api[_-]?key)=([^\s]+)/gi, "$1=[redacted]");
+  return redacted;
+}
+
+export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
+  const lines = logText.split(/\r?\n/);
+  const scored = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.trim()) continue;
+
+    let score = 0;
+    if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
+    if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
+    if (/warning|deprecated/i.test(line)) score += 1;
+    if (NOISE.some((pattern) => pattern.test(line))) score -= 2;
+
+    if (score > 0) {
+      const start = Math.max(0, index - 2);
+      const end = Math.min(lines.length, index + 3);
+      for (let cursor = start; cursor < end; cursor += 1) {
+        scored.push({ index: cursor, line: lines[cursor] });
+      }
+    }
+  }
+
+  const seen = new Set();
+  const relevant = [];
+  for (const entry of scored.sort((a, b) => a.index - b.index)) {
+    if (seen.has(entry.index)) continue;
+    seen.add(entry.index);
+    const trimmed = entry.line.slice(0, 500);
+    if (trimmed.trim()) relevant.push(trimmed);
+    if (relevant.length >= maxLines) break;
+  }
+
+  if (relevant.length === 0) {
+    return lines.filter((line) => line.trim()).slice(-Math.min(maxLines, 40));
+  }
+
+  return relevant;
+}
+
+export function classifyFailure(lines) {
+  const text = lines.join("\n");
+  const matches = [];
+
+  for (const rule of RULES) {
+    const hitCount = rule.patterns.filter((pattern) => pattern.test(text)).length;
+    if (hitCount > 0) {
+      matches.push({ ...rule, hitCount });
+    }
+  }
+
+  matches.sort((a, b) => b.hitCount - a.hitCount);
+
+  if (matches.length === 0) {
+    return {
+      type: "unknown",
+      severity: "medium",
+      cause: "The failure did not match a known deterministic pattern.",
+      next: "Inspect the relevant log lines and reproduce the failing command locally.",
+      confidence: "low"
+    };
+  }
+
+  const best = matches[0];
+  return {
+    type: best.type,
+    severity: best.severity,
+    cause: best.cause,
+    next: best.next,
+    confidence: best.hitCount >= 2 ? "high" : "medium"
+  };
+}
+
+export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [] }) {
+  const redacted = redactText(logText, redactPatterns);
+  const relevantLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
+  const classification = classifyFailure(relevantLines);
+
+  return {
+    jobName,
+    ...classification,
+    relevantLines
+  };
+}
+
+export function renderMarkdown({ analyses, aiSummary }) {
+  const parts = [
+    "<!-- ci-triage-lite -->",
+    "## CI Triage Lite",
+    "",
+    "A failed workflow was triaged from the most relevant log lines."
+  ];
+
+  for (const analysis of analyses) {
+    parts.push(
+      "",
+      `### ${analysis.jobName}`,
+      "",
+      `- **Type:** ${analysis.type}`,
+      `- **Severity:** ${analysis.severity}`,
+      `- **Confidence:** ${analysis.confidence}`,
+      `- **Likely cause:** ${analysis.cause}`,
+      `- **Next action:** ${analysis.next}`,
+      "",
+      "<details>",
+      "<summary>Relevant log lines</summary>",
+      "",
+      "```text",
+      ...analysis.relevantLines.slice(0, 80),
+      "```",
+      "",
+      "</details>"
+    );
+  }
+
+  if (aiSummary) {
+    parts.push("", "### AI-assisted summary", "", aiSummary);
+  }
+
+  parts.push("", "_Generated by CI Triage Lite. Verify before applying changes._");
+  return `${parts.join("\n")}\n`;
+}

@@ -1,0 +1,120 @@
+# CI Triage Lite
+
+CI Triage Lite is a local-first GitHub Action that turns failed GitHub Actions logs into a compact, actionable failure report.
+
+It is designed for teams that do not want to dig through long CI logs just to answer:
+
+- What failed?
+- What probably caused it?
+- Which log lines matter?
+- What should I try next?
+
+## Status
+
+MVP. The current version supports deterministic failure classification and optional OpenAI-compatible summaries.
+
+## What It Does
+
+- Reads failed jobs from the current GitHub Actions workflow run
+- Fetches failed job logs through the GitHub API
+- Redacts common token/secret patterns
+- Extracts relevant error lines
+- Classifies common failures:
+  - dependency install failures
+  - test failures
+  - Playwright failures
+  - missing environment variables/secrets
+  - Docker build failures
+  - lint/typecheck failures
+  - network/registry failures
+- Writes a GitHub step summary
+- Optionally posts or updates a pull request comment
+- Optionally adds an AI-assisted summary using an OpenAI-compatible API
+
+## Usage
+
+Add this job after your normal CI jobs:
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+
+  triage:
+    needs: [test]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: your-org/ci-triage-lite@v0
+        with:
+          github-token: ${{ github.token }}
+          comment-mode: update
+```
+
+For AI-assisted summaries:
+
+```yaml
+      - uses: your-org/ci-triage-lite@v0
+        with:
+          github-token: ${{ github.token }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          model: gpt-5.4-mini
+```
+
+## Inputs
+
+| Input | Required | Default | Description |
+|---|---:|---|---|
+| `github-token` | yes | `${{ github.token }}` | Token used to read workflow logs and post PR comments. |
+| `openai-api-key` | no | | Optional OpenAI-compatible API key. |
+| `openai-base-url` | no | `https://api.openai.com/v1` | OpenAI-compatible API base URL. |
+| `model` | no | `gpt-5.4-mini` | Model used for optional AI summaries. |
+| `max-log-lines` | no | `160` | Maximum relevant log lines to keep per failed job. |
+| `comment-mode` | no | `update` | One of `new`, `update`, `summary-only`. |
+| `redact-patterns` | no | | Newline-separated regular expressions to redact. |
+
+## Security Notes
+
+- This action reads workflow logs. Treat logs as potentially sensitive.
+- Common token patterns are redacted before analysis.
+- Add project-specific `redact-patterns` for internal hostnames, customer identifiers, or secrets.
+- If `openai-api-key` is not provided, no AI provider is called.
+- If `openai-api-key` is provided, the extracted relevant log lines are sent to the configured OpenAI-compatible endpoint.
+
+## Local Development
+
+```bash
+npm test
+npm run lint
+```
+
+## Product Direction
+
+The open-source Action should remain useful on its own. The paid product path is a hosted GitHub App that adds:
+
+- zero-YAML install
+- failure history
+- flaky failure detection
+- Slack alerts
+- team rules
+- repeated-failure GitHub issues
+- optional managed fix PRs
+
+## License
+
+MIT

@@ -1,0 +1,20 @@
+Run npm test
+
+> app@0.1.0 test
+> playwright test
+
+Running 4 tests using 2 workers
+
+  1) tests/home.spec.ts:12:5 › home page › shows dashboard
+
+    TimeoutError: locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Save' })
+
+      10 | await page.goto('/dashboard')
+      11 | await expect(page.getByText('Dashboard')).toBeVisible()
+    > 12 | await page.getByRole('button', { name: 'Save' }).click()
+         |                                                   ^
+
+  1 failed
+    tests/home.spec.ts:12:5 › home page › shows dashboard

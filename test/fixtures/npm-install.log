@@ -1,0 +1,8 @@
+Run npm ci
+npm ERR! code ETARGET
+npm ERR! notarget No matching version found for left-pad@99.99.99.
+npm ERR! notarget In most cases you or one of your dependencies are requesting
+npm ERR! notarget a package version that doesn't exist.
+
+npm ERR! A complete log of this run can be found in: /home/runner/.npm/_logs/2026-05-21-debug-0.log
+Error: Process completed with exit code 1.
