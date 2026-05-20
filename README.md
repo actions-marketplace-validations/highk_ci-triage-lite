@@ -26,6 +26,7 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
   - test failures
   - Playwright failures
   - missing environment variables/secrets
+  - missing packages/modules
   - Docker build failures
   - lint/typecheck failures
   - package export errors
@@ -34,7 +35,7 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
 - Optionally posts or updates a pull request comment
 - Optionally adds an AI-assisted summary using an OpenAI-compatible API
 
-Package export errors can include contextual hints when the log is specific enough, for example a likely Tailwind CSS v4 migration issue.
+Package and export errors can include contextual hints when the log is specific enough, for example a likely Tailwind CSS v4 migration issue or missing Tailwind v4 PostCSS adapter.
 
 ## Usage
 

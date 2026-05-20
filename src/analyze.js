@@ -66,6 +66,20 @@ const RULES = [
     next: "Check repository/environment secrets and confirm the workflow exposes the variable to the failing step."
   },
   {
+    type: "missing-package-or-module",
+    severity: "high",
+    patterns: [
+      /Cannot find module ['"][^'"]+['"]/i,
+      /Cannot find package ['"][^'"]+['"]/i,
+      /Error \[ERR_MODULE_NOT_FOUND\]/i,
+      /MODULE_NOT_FOUND/i,
+      /Require stack:/i,
+      /Install (?:@[^/\s]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?/i
+    ],
+    cause: "A required package or module is missing from the runtime environment.",
+    next: "Check that the package is declared in dependencies, installed in CI, and compatible with the job runtime."
+  },
+  {
     type: "docker-build",
     severity: "medium",
     patterns: [
@@ -231,6 +245,18 @@ export function classifyFailure(lines) {
 
 function applyContextHints(classification, text) {
   if (
+    classification.type === "missing-package-or-module"
+    && /@tailwindcss\/postcss/i.test(text)
+    && /Tailwind CSS v4/i.test(text)
+  ) {
+    return {
+      ...classification,
+      context: "Tailwind CSS v4 PostCSS adapter missing or unsupported",
+      next: "Install `@tailwindcss/postcss` for Tailwind CSS v4 builds and verify the CI job uses a supported Node.js version, typically Node.js 20 or newer."
+    };
+  }
+
+  if (
     classification.type === "package-export-error"
     && /ERR_PACKAGE_PATH_NOT_EXPORTED/i.test(text)
     && /Package subpath ['"]\.\/nesting\/index\.js['"] is not defined by ["']exports["']/i.test(text)
@@ -284,6 +310,11 @@ function analysisSignature(analysis) {
     /Error \[[A-Z0-9_]+\]/.test(line)
     || /npm ERR!/i.test(line)
     || /ERR_PNPM/i.test(line)
+    || /Cannot find module/i.test(line)
+    || /Cannot find package/i.test(line)
+    || /ERR_MODULE_NOT_FOUND/i.test(line)
+    || /MODULE_NOT_FOUND/i.test(line)
+    || /Install (?:@[^/\s]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?/i.test(line)
     || /TimeoutError/i.test(line)
     || /AssertionError/i.test(line)
     || /TS\d{4}/.test(line)

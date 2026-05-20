@@ -72,6 +72,36 @@ test("classifies missing secret or environment failures", () => {
   assert.match(result.next, /secrets/i);
 });
 
+test("classifies missing module failures before broad Docker ENOENT matches", () => {
+  const result = analyzeJobLog({
+    jobName: "test",
+    logText: fixture("missing-module.log")
+  });
+
+  assert.equal(result.type, "missing-package-or-module");
+  assert.equal(result.context, undefined);
+  assert.equal(result.severity, "high");
+  assert.equal(result.confidence, "high");
+  assert.match(result.cause, /package or module/i);
+  assert.match(result.next, /dependencies/);
+  assert.match(result.relevantLines.join("\n"), /Cannot find module 'left-pad'/);
+});
+
+test("adds Tailwind v4 context to missing PostCSS adapter failures", () => {
+  const result = analyzeJobLog({
+    jobName: "test / node 18",
+    logText: fixture("missing-tailwind-postcss.log")
+  });
+
+  assert.equal(result.type, "missing-package-or-module");
+  assert.equal(result.context, "Tailwind CSS v4 PostCSS adapter missing or unsupported");
+  assert.equal(result.severity, "high");
+  assert.equal(result.confidence, "medium");
+  assert.match(result.next, /@tailwindcss\/postcss/);
+  assert.match(result.next, /Node\.js 20/);
+  assert.doesNotMatch(result.type, /docker/);
+});
+
 test("classifies npm test runtime errors and filters checkout noise", () => {
   const result = analyzeJobLog({
     jobName: "test",

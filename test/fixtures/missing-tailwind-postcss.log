@@ -1,0 +1,18 @@
+> tailwind-g-watch@0.0.8 test:build:v4
+> node test/smoke-build-v4.js
+
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+
+The CommonJS Node.js API is deprecated. See https://stylelint.io/migration-guide/to-16
+Error : Install @tailwindcss/postcss to build Tailwind CSS v4 projects.
+Fail : Make /tmp/tailwind-g-watch-v4-Pk51fB/assets/css/index.dist.css
+
+[Error: ENOENT: no such file or directory, open '/tmp/tailwind-g-watch-v4-Pk51fB/assets/css/index.dist.css'] {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/tmp/tailwind-g-watch-v4-Pk51fB/assets/css/index.dist.css'
+}
+Node.js v18.20.8
+##[error]Process completed with exit code 1.

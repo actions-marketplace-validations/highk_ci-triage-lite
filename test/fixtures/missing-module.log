@@ -1,0 +1,18 @@
+> example-package@1.0.0 test
+> node index.js
+
+node:internal/modules/cjs/loader:1143
+  throw err;
+  ^
+
+Error: Cannot find module 'left-pad'
+Require stack:
+- /home/runner/work/example/example/index.js
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1140:15)
+    at Module._load (node:internal/modules/cjs/loader:981:27)
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/home/runner/work/example/example/index.js' ]
+}
+
+Node.js v20.19.0
+##[error]Process completed with exit code 1.
