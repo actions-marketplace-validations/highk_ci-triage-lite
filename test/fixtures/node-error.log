@@ -1,0 +1,18 @@
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0.
+[command]/usr/bin/git version
+git version 2.54.0
+
+> tailwind-g-watch@0.0.8 test
+> node -e "throw new Error('Intentional OpenAI dogfood failure')"
+
+[eval]:1
+throw new Error('Intentional OpenAI dogfood failure')
+^
+
+Error: Intentional OpenAI dogfood failure
+    at [eval]:1:7
+    at runScriptInThisContext (node:internal/vm:209:10)
+
+Node.js v22.22.2
+##[error]Process completed with exit code 1.

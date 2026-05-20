@@ -42,6 +42,18 @@ test("classifies missing secret or environment failures", () => {
   assert.match(result.next, /secrets/i);
 });
 
+test("classifies npm test runtime errors and filters checkout noise", () => {
+  const result = analyzeJobLog({
+    jobName: "test",
+    logText: fixture("node-error.log")
+  });
+
+  assert.equal(result.type, "test-failure");
+  assert.match(result.relevantLines.join("\n"), /Intentional OpenAI dogfood failure/);
+  assert.doesNotMatch(result.relevantLines.join("\n"), /hint: Using 'master'/);
+  assert.doesNotMatch(result.relevantLines.join("\n"), /\[command\]\/usr\/bin\/git/);
+});
+
 test("redacts common secrets and custom patterns", () => {
   const text = "token=abc123\nsk-testsecret1234567890\ncustomer@example.com";
   const redacted = redactText(text, ["customer@example.com"]);

@@ -18,9 +18,11 @@ const RULES = [
     type: "test-failure",
     severity: "high",
     patterns: [
+      /npm test/i,
       /FAIL\s+[\w./-]+/i,
       /failed tests?/i,
       /AssertionError/i,
+      /^Error: .+/m,
       /Expected .* Received/i,
       /Tests:\s+\d+\s+failed/i
     ],
@@ -99,8 +101,19 @@ const NOISE = [
   /^Run /,
   /^echo /,
   /^exit \d+/,
+  /^hint:/,
   /^shell:/,
   /^env:/,
+  /^\[command\]\/usr\/bin\/git/,
+  /^git version /,
+  /^Initialized empty Git repository/,
+  /^From https:\/\/github.com\//,
+  /^HEAD is now at /,
+  /^Note: switching to /,
+  /^You are in 'detached HEAD' state/,
+  /^If you want to create a new branch/,
+  /^Or undo this operation with:/,
+  /^Turn off this advice by setting/,
   /Download action repository/i,
   /Post job cleanup/i
 ];
