@@ -4,6 +4,10 @@ const RULES = [
   {
     type: "package-export-error",
     severity: "high",
+    requiredPatterns: [
+      /ERR_PACKAGE_PATH_NOT_EXPORTED/i,
+      /Package subpath ['"].+['"] is not defined by ["']exports["']/i
+    ],
     patterns: [
       /ERR_PACKAGE_PATH_NOT_EXPORTED/i,
       /Package subpath ['"].+['"] is not defined by ["']exports["']/i,
@@ -330,6 +334,12 @@ const RULES = [
     type: "security-scan-failure",
     severity: "high",
     minHits: 2,
+    requiredPatterns: [
+      /BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)/i,
+      /\d+\s+(?:LOW|MEDIUM|HIGH|CRITICAL)\b/i,
+      /\bCVE-\d{4}-\d+\b/i,
+      /(?:[1-9]\d*)\s+vulnerabilit(?:y|ies) (?:found|detected)/i
+    ],
     patterns: [
       /BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)/i,
       /\b(?:Grype|Trivy|Snyk)\b/i,
@@ -570,7 +580,9 @@ export function classifyFailure(lines, customRules = []) {
   const matches = [];
 
   for (const rule of [...customRules, ...RULES]) {
-    if (rule.excludePatterns?.some((pattern) => pattern.test(text))) continue;
+    const hasRequiredEvidence = !rule.requiredPatterns || rule.requiredPatterns.some((pattern) => pattern.test(text));
+    if (!hasRequiredEvidence) continue;
+    if (rule.excludePatterns?.some((pattern) => pattern.test(text)) && !rule.requiredPatterns) continue;
     const hitCount = rule.patterns.filter((pattern) => pattern.test(text)).length;
     if (hitCount >= (rule.minHits || 1)) {
       matches.push({ ...rule, hitCount });
@@ -578,6 +590,8 @@ export function classifyFailure(lines, customRules = []) {
   }
 
   const filteredMatches = matches.filter((match) => {
+    if (match.source === "custom") return true;
+
     if (
       match.type === "artifact-upload-missing-files"
       && matches.some((candidate) => candidate.type === "test-failure" || candidate.type === "playwright-failure")
@@ -999,6 +1013,26 @@ function groupAnalyses(analyses) {
   return groups;
 }
 
+function escapeMarkdownText(value) {
+  return String(value)
+    .replace(/\r?\n/g, " ")
+    .replace(/([\\`*_{}\[\]<>()#+.!|-])/g, "\\$1");
+}
+
+function renderCodeFence(lines) {
+  const maxBacktickRun = lines.reduce((max, line) => {
+    const runs = String(line).match(/`+/g) || [];
+    return Math.max(max, ...runs.map((run) => run.length));
+  }, 0);
+  const fence = "`".repeat(Math.max(3, maxBacktickRun + 1));
+
+  return [
+    `${fence}text`,
+    ...lines,
+    fence
+  ];
+}
+
 export function renderMarkdown({ analyses, aiSummary }) {
   const parts = [
     "<!-- ci-triage-lite -->",
@@ -1010,7 +1044,7 @@ export function renderMarkdown({ analyses, aiSummary }) {
   for (const { primary: analysis, alsoSeenIn } of groupAnalyses(analyses)) {
     parts.push(
       "",
-      `### ${analysis.jobName}`,
+      `### ${escapeMarkdownText(analysis.jobName)}`,
       "",
       `- **Type:** ${analysis.type}`,
       `- **Severity:** ${analysis.severity}`,
@@ -1018,7 +1052,7 @@ export function renderMarkdown({ analyses, aiSummary }) {
     );
 
     if (analysis.context) {
-      parts.push(`- **Context:** ${analysis.context}`);
+      parts.push(`- **Context:** ${escapeMarkdownText(analysis.context)}`);
     }
 
     parts.push(
@@ -1027,7 +1061,7 @@ export function renderMarkdown({ analyses, aiSummary }) {
     );
 
     if (alsoSeenIn.length > 0) {
-      parts.push(`- **Also seen in:** ${alsoSeenIn.join(", ")}`);
+      parts.push(`- **Also seen in:** ${alsoSeenIn.map(escapeMarkdownText).join(", ")}`);
     }
 
     parts.push(
@@ -1035,9 +1069,7 @@ export function renderMarkdown({ analyses, aiSummary }) {
       "<details>",
       "<summary>Relevant log lines</summary>",
       "",
-      "```text",
-      ...analysis.relevantLines.slice(0, 80),
-      "```",
+      ...renderCodeFence(analysis.relevantLines.slice(0, 80)),
       "",
       "</details>"
     );

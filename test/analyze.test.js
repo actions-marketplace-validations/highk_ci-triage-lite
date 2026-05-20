@@ -263,6 +263,21 @@ test("classifies security scanner findings", () => {
   assert.match(result.relevantLines.join("\n"), /BUILD FAILED: Found 12 HIGH/);
 });
 
+test("classifies security findings even when another scan target is clean", () => {
+  const result = analyzeJobLog({
+    jobName: "trivy",
+    logText: `
+Run trivy image
+No vulnerabilities found
+BUILD FAILED: Found 2 HIGH
+CVE-2025-1234 HIGH
+`
+  });
+
+  assert.equal(result.type, "security-scan-failure");
+  assert.equal(result.severity, "high");
+});
+
 test("does not classify clean security scanner output as a finding", () => {
   const result = analyzeJobLog({
     jobName: "trivy",
@@ -407,6 +422,19 @@ test("classifies generic package export failures without library context", () =>
   assert.doesNotMatch(result.next, /@tailwindcss\/postcss/);
 });
 
+test("does not classify package.json path mentions as package export failures", () => {
+  const result = analyzeJobLog({
+    jobName: "test",
+    logText: `
+Run npm test
+Error reading /home/runner/work/example/example/node_modules/react/package.json
+Process completed with exit code 1
+`
+  });
+
+  assert.notEqual(result.type, "package-export-error");
+});
+
 test("classifies missing secret or environment failures", () => {
   const result = analyzeJobLog({
     jobName: "deploy",
@@ -522,6 +550,30 @@ ERROR failedThreshold: global branch coverage threshold is 80 but actual is 72
   assert.doesNotMatch(result.next, /metadata|title|changelog/);
 });
 
+test("custom rules are not removed by built-in precision guards", () => {
+  const result = analyzeJobLog({
+    jobName: "custom",
+    customRules: [
+      {
+        type: "artifact-upload-missing-files",
+        severity: "high",
+        source: "custom",
+        patterns: [/CUSTOM_ARTIFACT_GATE/],
+        cause: "The project-specific artifact gate failed.",
+        next: "Follow the repository artifact gate instructions."
+      }
+    ],
+    logText: `
+CUSTOM_ARTIFACT_GATE
+Tests: 1 failed, 2 passed
+No artifacts will be uploaded.
+`
+  });
+
+  assert.equal(result.type, "artifact-upload-missing-files");
+  assert.equal(result.cause, "The project-specific artifact gate failed.");
+});
+
 test("redacts common secrets and custom patterns", () => {
   const text = "token=abc123\nsk-testsecret1234567890\ncustomer@example.com";
   const redacted = redactText(text, ["customer@example.com"]);
@@ -541,6 +593,35 @@ test("renders reusable markdown comment marker", () => {
   assert.match(markdown, /<!-- ci-triage-lite -->/);
   assert.match(markdown, /dependency-install/);
   assert.match(markdown, /Relevant log lines/);
+});
+
+test("escapes markdown-sensitive job names and preserves log code fences", () => {
+  const markdown = renderMarkdown({
+    analyses: [
+      {
+        jobName: "test [node](20)\n# injected",
+        type: "unknown",
+        severity: "medium",
+        confidence: "low",
+        cause: "Unknown.",
+        next: "Inspect logs.",
+        relevantLines: ["before", "```", "after"]
+      },
+      {
+        jobName: "also *markdown*",
+        type: "unknown",
+        severity: "medium",
+        confidence: "low",
+        cause: "Unknown.",
+        next: "Inspect logs.",
+        relevantLines: ["before", "```", "after"]
+      }
+    ]
+  });
+
+  assert.match(markdown, /### test \\\[node\\\]\\\(20\\\) \\# injected/);
+  assert.ok(markdown.includes("- **Also seen in:** also \\*markdown\\*"));
+  assert.match(markdown, /````text\nbefore\n```\nafter\n````/);
 });
 
 test("deduplicates repeated matrix failures in markdown", () => {
