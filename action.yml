@@ -31,6 +31,10 @@ inputs:
   redact-patterns:
     description: Newline-separated regular expressions to redact from logs before analysis.
     required: false
+  fail-on-error:
+    description: Fail this action when CI Triage Lite cannot complete its own analysis.
+    required: false
+    default: "false"
 runs:
   using: node24
   main: src/index.js

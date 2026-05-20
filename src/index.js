@@ -59,6 +59,11 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
+  const message = `CI Triage Lite could not complete its own analysis: ${error.message}`;
+  console.warn(message);
+  appendStepSummary(`## CI Triage Lite\n\n> ${message}\n`).catch(() => {});
+
+  if (readInput("fail-on-error", "false").toLowerCase() === "true") {
+    process.exitCode = 1;
+  }
 });

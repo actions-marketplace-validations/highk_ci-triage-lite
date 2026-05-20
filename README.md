@@ -11,7 +11,9 @@ It is designed for teams that do not want to dig through long CI logs just to an
 
 ## Status
 
-MVP. The current version supports deterministic failure classification and optional OpenAI-compatible summaries.
+Developer preview. The current version supports deterministic failure classification and optional OpenAI-compatible summaries. It has been dogfooded on a real GitHub Actions pull request.
+
+Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500102851
 
 ## What It Does
 
@@ -60,7 +62,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
-      - uses: your-org/ci-triage-lite@v0
+      - uses: highk/ci-triage-lite@v0
         with:
           github-token: ${{ github.token }}
           comment-mode: update
@@ -69,11 +71,29 @@ jobs:
 For AI-assisted summaries:
 
 ```yaml
-      - uses: your-org/ci-triage-lite@v0
+      - uses: highk/ci-triage-lite@v0
         with:
           github-token: ${{ github.token }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           model: gpt-5.4-mini
+```
+
+## Example Output
+
+For a Playwright timeout, CI Triage Lite posts a PR comment like:
+
+```md
+## CI Triage Lite
+
+A failed workflow was triaged from the most relevant log lines.
+
+### e2e
+
+- **Type:** playwright-failure
+- **Severity:** high
+- **Confidence:** medium
+- **Likely cause:** A Playwright browser test failed or timed out.
+- **Next action:** Reproduce with `npx playwright test tests/home.spec.ts:12 --trace=on`, then inspect the trace and selector state.
 ```
 
 ## Inputs
@@ -87,6 +107,13 @@ For AI-assisted summaries:
 | `max-log-lines` | no | `160` | Maximum relevant log lines to keep per failed job. |
 | `comment-mode` | no | `update` | One of `new`, `update`, `summary-only`. |
 | `redact-patterns` | no | | Newline-separated regular expressions to redact. |
+| `fail-on-error` | no | `false` | Set to `true` if this action should fail when triage cannot complete. |
+
+## Failure Behavior
+
+CI Triage Lite is fail-soft by default. If the triage step itself cannot complete, it writes a warning to the step summary and exits successfully so it does not block the pull request.
+
+Set `fail-on-error: true` if you prefer strict behavior.
 
 ## Security Notes
 
