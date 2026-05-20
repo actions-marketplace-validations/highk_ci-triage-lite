@@ -1,0 +1,9 @@
+Run npx playwright test
+Error: expect(page).toHaveURL(expected) failed
+  - Expect "toHaveURL" with timeout 5000ms
+    6 |   await page.locator('#password').fill('');
+    7 |   await page.locator('#login-button').click();
+  > 8 |   await expect(page).toHaveURL(/inventory/);
+        at tests/empty_password_login.spec.ts:8:22
+    npx playwright show-trace test-results/empty_password_login/trace.zip
+##[error]Process completed with exit code 1.

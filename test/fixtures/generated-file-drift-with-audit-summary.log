@@ -1,0 +1,16 @@
+Run npm ci
+added 762 packages, and audited 763 packages in 20s
+2 moderate severity vulnerabilities
+To address all issues, run:
+  npm audit fix
+Run git diff --exit-code
+diff --git a/public/mockServiceWorker.js b/public/mockServiceWorker.js
+index 2c02488..33dde9e 100644
+--- a/public/mockServiceWorker.js
++++ b/public/mockServiceWorker.js
+@@ -7,7 +7,7 @@
+  * - Please do NOT modify this file.
+  */
+-const PACKAGE_VERSION = '2.13.4'
++const PACKAGE_VERSION = '2.14.6'
+##[error]Process completed with exit code 1.

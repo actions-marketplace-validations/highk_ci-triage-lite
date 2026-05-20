@@ -33,6 +33,7 @@ const RULES = [
     severity: "high",
     patterns: [
       /npm ERR!/i,
+      /npm error/i,
       /ERR_PNPM_/i,
       /yarn install.*failed/i,
       /Could not resolve dependency/i,
@@ -49,8 +50,7 @@ const RULES = [
       /# npm audit report/i,
       /Severity:\s+(low|moderate|high|critical)/i,
       /https:\/\/github\.com\/advisories\/GHSA-/i,
-      /\d+\s+(low|moderate|high|critical)\s+severity vulnerabilit/i,
-      /npm audit fix/i
+      /\d+\s+(low|moderate|high|critical)\s+severity vulnerabilit/i
     ],
     cause: "A dependency security audit found one or more vulnerable packages.",
     next: "Review the advisory, update the affected dependency or lockfile with `npm audit fix` when appropriate, and rerun dependency and test checks."
@@ -92,7 +92,10 @@ const RULES = [
       /Playwright Test did not expect test\.describe\(\) to be called here/i,
       /No tests found/i,
       /TimeoutError:.*locator/i,
-      /expect\(.*\)\.toBeVisible/i,
+      /expect\(.*\)\.(?:toHaveURL|toBeVisible|toHaveCount|toContainText)/i,
+      /strict mode violation/i,
+      /locator\.(?:click|fill): Test timeout/i,
+      /npx playwright show-trace/i,
       /browserType\.launch/i,
       /playwright test/i
     ],
@@ -139,6 +142,32 @@ const RULES = [
     ],
     cause: "A required package or module is missing from the runtime environment.",
     next: "Check that the package is declared in dependencies, installed in CI, and compatible with the job runtime."
+  },
+  {
+    type: "module-resolution-error",
+    severity: "high",
+    patterns: [
+      /failed to resolve import/i,
+      /Rolldown failed to resolve import/i,
+      /Could not resolve ['"][^'"]+['"]/i,
+      /Module not found:.*(?:Can't|Cannot) resolve/i,
+      /Cannot resolve module/i
+    ],
+    cause: "The bundler or runtime could not resolve an imported module path.",
+    next: "Check that the imported package or file exists, is declared in dependencies, and matches the bundler's module resolution settings."
+  },
+  {
+    type: "generated-files-outdated",
+    severity: "medium",
+    minHits: 2,
+    patterns: [
+      /git diff --exit-code/i,
+      /^diff --git a\//m,
+      /Please do NOT modify this file/i,
+      /public\/mockServiceWorker\.js/i
+    ],
+    cause: "A generated file changed after running the repository's generation step.",
+    next: "Run the generation command locally, review the generated diff, commit the updated generated files, and rerun CI."
   },
   {
     type: "docker-build",
@@ -249,6 +278,21 @@ const ANSI_PATTERN = /[\u001B\u009B][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[a-zA-Z\d
 const CARET_ANSI_PATTERN = /\^\[\[[0-9;]*[A-Za-z]/g;
 const GH_CLI_LOG_PREFIX_PATTERN = /^[^\t\r\n]+\t[^\t\r\n]+(?:\t\uFEFF?|\s*$)/;
 const GITHUB_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\s+/;
+const TYPE_PRIORITY = new Map([
+  ["package-export-error", 40],
+  ["dependency-install-policy", 40],
+  ["dependency-update-not-possible", 40],
+  ["playwright-failure", 35],
+  ["module-resolution-error", 35],
+  ["generated-files-outdated", 35],
+  ["commit-message-lint", 35],
+  ["missing-package-or-module", 30],
+  ["missing-secret-or-env", 30],
+  ["dependency-security-audit", 30],
+  ["dependency-install", 20],
+  ["lint-or-typecheck", 20],
+  ["test-failure", 10]
+]);
 
 export function normalizeLogLine(line) {
   return line
@@ -284,11 +328,13 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
 
     let score = 0;
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
-    if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
+    if (/npm ERR!|npm error|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
     if (/Failed to fetch federated token from GitHub|write permissions to id-token|auth-type.*correct/i.test(line)) score += 6;
     if (/ERR_PNPM_IGNORED_BUILDS|pnpm approve-builds|ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|Cannot proceed with the frozen installation|settings\.[A-Za-z0-9_-]+.*doesn't match/i.test(line)) score += 6;
     if (/commitlint|subject must not be .* \[subject-case\]|found \d+ problems?, \d+ warnings?|conventional-changelog\/commitlint/i.test(line)) score += 6;
     if (/# npm audit report|Severity:\s+(low|moderate|high|critical)|github\.com\/advisories\/GHSA-|severity vulnerabilit|npm audit fix/i.test(line)) score += 5;
+    if (/failed to resolve import|Rolldown failed to resolve import|Module not found:.*(?:Can't|Cannot) resolve|Cannot resolve module/i.test(line)) score += 6;
+    if (/git diff --exit-code|^diff --git a\/|Please do NOT modify this file|public\/mockServiceWorker\.js/i.test(line)) score += 5;
     if (/security_update_not_possible|update_not_possible|latest possible version|earliest fixed version|latest-resolvable-version|lowest-non-vulnerable-version|Error running package manager command/i.test(line)) score += 5;
     if (/Cannot find module|Cannot find package|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Require stack:/i.test(line)) score += 5;
     if (/warning|deprecated/i.test(line)) score += 1;
@@ -334,6 +380,9 @@ export function classifyFailure(lines, customRules = []) {
   matches.sort((a, b) => {
     if (a.source === "custom" && b.source !== "custom") return -1;
     if (a.source !== "custom" && b.source === "custom") return 1;
+    if (a.hitCount === b.hitCount) {
+      return (TYPE_PRIORITY.get(b.type) || 0) - (TYPE_PRIORITY.get(a.type) || 0);
+    }
     return b.hitCount - a.hitCount;
   });
 
@@ -459,6 +508,13 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /lockfile would have been modified by this install/i,
     /immutable install/i
   ],
+  "dependency-install": [
+    /npm ERR!/i,
+    /npm error/i,
+    /ERR_PNPM_/i,
+    /Could not resolve dependency/i,
+    /No matching version found/i
+  ],
   "dependency-security-audit": [
     /# npm audit report/i,
     /Severity:\s+(low|moderate|high|critical)/i,
@@ -487,8 +543,24 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /Playwright Test did not expect test\.describe\(\) to be called here/i,
     /No tests found/i,
     /TimeoutError:.*locator/i,
-    /expect\(.*\)\.toBeVisible/i,
+    /expect\(.*\)\.(?:toHaveURL|toBeVisible|toHaveCount|toContainText)/i,
+    /strict mode violation/i,
+    /locator\.(?:click|fill): Test timeout/i,
+    /npx playwright show-trace/i,
     /playwright test/i
+  ],
+  "module-resolution-error": [
+    /failed to resolve import/i,
+    /Rolldown failed to resolve import/i,
+    /Could not resolve ['"][^'"]+['"]/i,
+    /Module not found:.*(?:Can't|Cannot) resolve/i,
+    /Cannot resolve module/i
+  ],
+  "generated-files-outdated": [
+    /git diff --exit-code/i,
+    /^diff --git a\//i,
+    /Please do NOT modify this file/i,
+    /public\/mockServiceWorker\.js/i
   ],
   "lint-or-typecheck": [
     /eslint/i,

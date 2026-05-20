@@ -34,6 +34,18 @@ test("classifies Playwright runner configuration failures", () => {
   assert.match(result.next, /trace|browser|project config/i);
 });
 
+test("classifies Playwright assertion failures before generic test failures", () => {
+  const result = analyzeJobLog({
+    jobName: "e2e",
+    logText: fixture("playwright-assertion.log")
+  });
+
+  assert.equal(result.type, "playwright-failure");
+  assert.equal(result.confidence, "high");
+  assert.match(result.relevantLines[0], /toHaveURL/);
+  assert.match(result.next, /npx playwright test tests\/empty_password_login\.spec\.ts:8 --trace=on/);
+});
+
 test("classifies npm dependency resolution failures", () => {
   const result = analyzeJobLog({
     jobName: "install",
@@ -57,6 +69,17 @@ test("classifies npm audit security failures", () => {
   assert.match(result.next, /npm audit fix/);
   assert.match(result.relevantLines.join("\n"), /GHSA-58qx-3vcg-4xpx/);
   assert.match(result.relevantLines.join("\n"), /1 moderate severity vulnerability/);
+});
+
+test("ignores npm install audit summaries when a later failure is decisive", () => {
+  const result = analyzeJobLog({
+    jobName: "check-generated",
+    logText: fixture("generated-file-drift-with-audit-summary.log")
+  });
+
+  assert.equal(result.type, "generated-files-outdated");
+  assert.match(result.relevantLines[0], /git diff --exit-code|diff --git/);
+  assert.notEqual(result.type, "dependency-security-audit");
 });
 
 test("does not classify npm install audit advice as the primary failure", () => {
@@ -182,6 +205,18 @@ test("classifies missing module failures before broad Docker ENOENT matches", ()
   assert.match(result.cause, /package or module/i);
   assert.match(result.next, /dependencies/);
   assert.match(result.relevantLines.join("\n"), /Cannot find module 'left-pad'/);
+});
+
+test("classifies bundler module resolution failures", () => {
+  const result = analyzeJobLog({
+    jobName: "compile",
+    logText: fixture("vite-module-resolution.log")
+  });
+
+  assert.equal(result.type, "module-resolution-error");
+  assert.equal(result.severity, "high");
+  assert.match(result.next, /declared in dependencies/);
+  assert.match(result.relevantLines[0], /Rolldown failed to resolve import/);
 });
 
 test("trims known CLI and dependency-warning noise around missing module failures", () => {

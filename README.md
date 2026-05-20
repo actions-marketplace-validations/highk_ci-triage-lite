@@ -41,9 +41,11 @@ Dogfood examples:
   - dependency updates that cannot reach a fixed non-vulnerable version
   - package export errors
   - missing Node.js packages/modules
+  - bundler module resolution failures
   - Playwright failures
   - TypeScript/ESLint/Prettier-style lint/typecheck failures
   - commit message lint failures
+  - generated file drift detected by `git diff --exit-code`
   - generic test failures
   - missing environment variables/secrets
   - Docker build failures
