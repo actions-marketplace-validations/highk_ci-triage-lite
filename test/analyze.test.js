@@ -103,6 +103,10 @@ test("trims known CLI and dependency-warning noise around missing module failure
   assert.doesNotMatch(relevant, /Usage: tailwind-g-watch/);
   assert.doesNotMatch(relevant, /Show help : tailwind-g-watch/);
   assert.doesNotMatch(relevant, /Default Config/);
+  assert.doesNotMatch(relevant, /Acquiring 18\.20\.8/);
+  assert.doesNotMatch(relevant, /Extracting \.\.\./);
+  assert.doesNotMatch(relevant, /\/usr\/bin\/tar/);
+  assert.doesNotMatch(relevant, /Adding to the cache/);
 });
 
 test("adds Tailwind v4 context to missing PostCSS adapter failures", () => {

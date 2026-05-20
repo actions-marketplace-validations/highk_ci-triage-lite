@@ -1,6 +1,10 @@
 > tailwind-g-watch@0.0.8 test:build:v4:cli
 > node test/smoke-cli-v4.js
 
+Acquiring 18.20.8 - x64 from https://github.com/actions/node-versions/releases/download/18.20.8-14110393767/node-18.20.8-linux-x64.tar.gz
+Extracting ...
+[command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/68eec5c0-015e-45f4-b9b3-029f9c4ea344 -f /home/runner/work/_temp/ebebe172-f1a4-495c-9d44-d664648283e7
+Adding to the cache ...
 Browserslist: caniuse-lite is outdated. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme

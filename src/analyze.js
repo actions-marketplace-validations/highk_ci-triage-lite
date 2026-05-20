@@ -147,6 +147,10 @@ const NOISE = [
   /^Usage: tailwind-g-watch\b/,
   /^Show help : tailwind-g-watch -h$/,
   /^Default Config : .*\/tailwind\.config\.js$/,
+  /^Acquiring \d+(?:\.\d+){0,2} - .+ from https:\/\/github\.com\/actions\/node-versions\//,
+  /^Extracting \.\.\.$/,
+  /^\[command\]\/usr\/bin\/tar\b/,
+  /^Adding to the cache \.\.\.$/,
   /Download action repository/i,
   /Post job cleanup/i
 ];
