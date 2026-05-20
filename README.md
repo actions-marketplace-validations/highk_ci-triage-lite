@@ -28,11 +28,13 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
   - missing environment variables/secrets
   - Docker build failures
   - lint/typecheck failures
-  - Tailwind CSS v4 migration failures
+  - package export errors
   - network/registry failures
 - Writes a GitHub step summary
 - Optionally posts or updates a pull request comment
 - Optionally adds an AI-assisted summary using an OpenAI-compatible API
+
+Package export errors can include contextual hints when the log is specific enough, for example a likely Tailwind CSS v4 migration issue.
 
 ## Usage
 

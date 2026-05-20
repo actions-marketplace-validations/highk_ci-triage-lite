@@ -2,15 +2,15 @@ const DEFAULT_MAX_LINES = 160;
 
 const RULES = [
   {
-    type: "tailwind-v4-migration",
+    type: "package-export-error",
     severity: "high",
     patterns: [
       /ERR_PACKAGE_PATH_NOT_EXPORTED/i,
-      /Package subpath ['"].*nesting\/index\.js['"] is not defined by ["']exports["']/i,
-      /node_modules\/tailwindcss\/package\.json/i
+      /Package subpath ['"].+['"] is not defined by ["']exports["']/i,
+      /node_modules\/(?:@[^/\s]+\/)?[^/\s]+\/package\.json/i
     ],
-    cause: "Tailwind CSS v4 no longer exports the v3 nesting subpath used by the current PostCSS setup.",
-    next: "Replace the v3 `tailwindcss/nesting/index.js` import and PostCSS wiring with Tailwind v4-compatible packages such as `@tailwindcss/postcss`, or pin Tailwind v3 until the migration is complete."
+    cause: "Installed package does not export the imported subpath.",
+    next: "Check the import path, package exports, and package version compatibility."
   },
   {
     type: "dependency-install",
@@ -218,13 +218,32 @@ export function classifyFailure(lines) {
   }
 
   const best = matches[0];
-  return {
+  const classification = {
     type: best.type,
     severity: best.severity,
     cause: best.cause,
     next: best.next,
     confidence: best.hitCount >= 2 ? "high" : "medium"
   };
+
+  return applyContextHints(classification, text);
+}
+
+function applyContextHints(classification, text) {
+  if (
+    classification.type === "package-export-error"
+    && /ERR_PACKAGE_PATH_NOT_EXPORTED/i.test(text)
+    && /Package subpath ['"]\.\/nesting\/index\.js['"] is not defined by ["']exports["']/i.test(text)
+    && /node_modules\/tailwindcss\/package\.json/i.test(text)
+  ) {
+    return {
+      ...classification,
+      context: "Tailwind CSS v4 migration likely",
+      next: "Check the import path, package exports, and package version compatibility. For Tailwind CSS v4, replace the v3 `tailwindcss/nesting/index.js` import and PostCSS wiring with `@tailwindcss/postcss`, or pin Tailwind CSS v3 until the migration is complete."
+    };
+  }
+
+  return classification;
 }
 
 function extractFirstTestLocation(lines) {
@@ -273,8 +292,8 @@ function analysisSignature(analysis) {
 
   return [
     analysis.type,
+    analysis.context || "",
     analysis.cause,
-    analysis.next,
     anchor.replace(/Node\.js v\d+\.\d+\.\d+/g, "Node.js vX")
   ].join("\n");
 }
@@ -313,7 +332,14 @@ export function renderMarkdown({ analyses, aiSummary }) {
       "",
       `- **Type:** ${analysis.type}`,
       `- **Severity:** ${analysis.severity}`,
-      `- **Confidence:** ${analysis.confidence}`,
+      `- **Confidence:** ${analysis.confidence}`
+    );
+
+    if (analysis.context) {
+      parts.push(`- **Context:** ${analysis.context}`);
+    }
+
+    parts.push(
       `- **Likely cause:** ${analysis.cause}`,
       `- **Next action:** ${analysis.next}`
     );

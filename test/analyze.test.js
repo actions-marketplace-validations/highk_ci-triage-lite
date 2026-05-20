@@ -38,12 +38,28 @@ test("classifies Tailwind v4 nesting export failures", () => {
     logText: fixture("tailwind-v4-nesting-export.log")
   });
 
-  assert.equal(result.type, "tailwind-v4-migration");
+  assert.equal(result.type, "package-export-error");
+  assert.equal(result.context, "Tailwind CSS v4 migration likely");
   assert.equal(result.severity, "high");
   assert.equal(result.confidence, "high");
-  assert.match(result.cause, /Tailwind CSS v4/);
+  assert.match(result.cause, /does not export/);
   assert.match(result.next, /@tailwindcss\/postcss/);
   assert.match(result.relevantLines.join("\n"), /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+});
+
+test("classifies generic package export failures without library context", () => {
+  const result = analyzeJobLog({
+    jobName: "test",
+    logText: fixture("package-export-error.log")
+  });
+
+  assert.equal(result.type, "package-export-error");
+  assert.equal(result.context, undefined);
+  assert.equal(result.severity, "high");
+  assert.equal(result.confidence, "high");
+  assert.match(result.cause, /does not export/);
+  assert.match(result.next, /package exports/);
+  assert.doesNotMatch(result.next, /@tailwindcss\/postcss/);
 });
 
 test("classifies missing secret or environment failures", () => {
@@ -101,8 +117,26 @@ test("deduplicates repeated matrix failures in markdown", () => {
   const markdown = renderMarkdown({ analyses: [node18, node22] });
 
   assert.match(markdown, /### test \/ node 18/);
+  assert.match(markdown, /\*\*Type:\*\* package-export-error/);
+  assert.match(markdown, /\*\*Context:\*\* Tailwind CSS v4 migration likely/);
   assert.match(markdown, /\*\*Also seen in:\*\* test \/ node 22/);
   assert.doesNotMatch(markdown, /### test \/ node 22/);
+});
+
+test("keeps package export failures with different context separate in markdown", () => {
+  const generic = analyzeJobLog({
+    jobName: "generic",
+    logText: fixture("package-export-error.log")
+  });
+  const tailwind = analyzeJobLog({
+    jobName: "tailwind",
+    logText: fixture("tailwind-v4-nesting-export.log")
+  });
+  const markdown = renderMarkdown({ analyses: [generic, tailwind] });
+
+  assert.match(markdown, /### generic/);
+  assert.match(markdown, /### tailwind/);
+  assert.doesNotMatch(markdown, /\*\*Also seen in:\*\* tailwind/);
 });
 
 test("normalizes GitHub log timestamps and ANSI escape sequences", () => {

@@ -20,6 +20,7 @@ export function buildPrompt(analyses) {
   return analyses.map((analysis) => [
     `Job: ${analysis.jobName}`,
     `Deterministic type: ${analysis.type}`,
+    ...(analysis.context ? [`Context: ${analysis.context}`] : []),
     `Cause: ${analysis.cause}`,
     "Relevant lines:",
     analysis.relevantLines.slice(0, 60).join("\n")

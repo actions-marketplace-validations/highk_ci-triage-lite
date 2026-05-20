@@ -38,6 +38,21 @@ test("adds optional sampling, token, and reasoning inputs", () => {
   assert.equal(body.reasoning_effort, "low");
 });
 
+test("includes deterministic context in the OpenAI prompt", () => {
+  const body = buildChatCompletionsBody({
+    model: "gpt-5.4-mini",
+    analyses: [{
+      jobName: "test",
+      type: "package-export-error",
+      context: "Tailwind CSS v4 migration likely",
+      cause: "Installed package does not export the imported subpath.",
+      relevantLines: ["Error [ERR_PACKAGE_PATH_NOT_EXPORTED]"]
+    }]
+  });
+
+  assert.match(body.messages[1].content, /Context: Tailwind CSS v4 migration likely/);
+});
+
 test("merges provider-specific extra body before explicit core fields", () => {
   const body = buildChatCompletionsBody({
     model: "deepseek-chat",
