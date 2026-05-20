@@ -1,0 +1,15 @@
+updater | 2026/05/19 22:31:01 ERROR <job_1375177908> Error running package manager command: corepack pnpm update ws@8.20.1 --lockfile-only --no-save -r, Error: Scope: all 12 workspace projects
+/home/dependabot/dependabot-updater/repo/apps/nextjs-pages-router-example:
+ERR_PNPM_NO_MATCHING_VERSION No matching version found for express4@4.22.1
+This error happened while installing a direct dependency of /home/dependabot/dependabot-updater/repo/apps/nextjs-pages-router-example
+The latest release of express4 is "0.0.1".
+updater | 2026/05/19 22:31:01 INFO <job_1375177908> Requirements to unlock update_not_possible
+updater | 2026/05/19 22:31:03 INFO <job_1375177908> The latest possible version of ws that can be installed is 8.18.0
+updater | 2026/05/19 22:31:03 INFO <job_1375177908> The earliest fixed version is 8.20.1.
+| security_update_not_possible | {                                            |
+|                              |   "dependency-name": "ws",                   |
+|                              |   "latest-resolvable-version": "8.18.0",     |
+|                              |   "lowest-non-vulnerable-version": "8.20.1", |
+|                              |   "conflicting-dependencies": []             |
+|                              | }                                            |
+##[error]Dependabot encountered an error performing the update

@@ -29,6 +29,7 @@ Prefer broad failure types at the core level:
 
 - `dependency-install`
 - `dependency-security-audit`
+- `dependency-update-not-possible`
 - `package-export-error`
 - `missing-package-or-module`
 - `missing-secret-or-env`
@@ -64,6 +65,7 @@ Good core-rule candidates:
 
 - `npm audit` security reports with advisory links and severity lines
 - package manager dependency resolution failures
+- dependency security updates that cannot resolve a fixed version
 - missing required environment variables
 - Playwright locator timeouts
 - package export errors

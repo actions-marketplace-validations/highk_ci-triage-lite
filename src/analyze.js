@@ -39,6 +39,20 @@ const RULES = [
     next: "Review the advisory, update the affected dependency or lockfile with `npm audit fix` when appropriate, and rerun dependency and test checks."
   },
   {
+    type: "dependency-update-not-possible",
+    severity: "high",
+    patterns: [
+      /security_update_not_possible|update_not_possible/i,
+      /latest possible version .* can be installed/i,
+      /earliest fixed version/i,
+      /latest-resolvable-version/i,
+      /lowest-non-vulnerable-version/i,
+      /Error running package manager command:.*\b(?:npm|pnpm|yarn)\b.*\bupdate\b/i
+    ],
+    cause: "A dependency update cannot resolve a non-vulnerable version with the current dependency constraints.",
+    next: "Review the dependency constraints, lockfile, and transitive dependency path; update or replace the blocking package before rerunning the security update."
+  },
+  {
     type: "test-failure",
     severity: "high",
     patterns: [
@@ -171,13 +185,34 @@ const NOISE = [
   /^npm: \d+/,
   /^yarn: \d+/,
   /^run `npm fund` for details$/,
+  /^🤖 ~ starting update ~/,
+  /^🤖 ~ Failed to parse GITHUB_REGISTRIES_PROXY/,
+  /^🤖 ~ finished:/,
+  /^Fetching job details$/,
+  /^Pulling image ghcr\.io\/dependabot\//,
+  /^Pulled image ghcr\.io\/dependabot\//,
+  /^(Created|Started) (proxy )?container[: ]/,
+  /^Successfully sent metric /,
+  /^updater \| Updating certificates/,
+  /^updater \| rehash: warning:/,
+  /^updater \| \d+ added, \d+ removed; done\.$/,
+  /^updater \| Running hooks /,
+  /^updater \| fetch_files command /,
+  /^updater \| \d{4}\/\d{2}\/\d{2} .* INFO <job_\d+> (Started process PID|Process PID|Total execution time|Starting job processing|Job definition:|Requirements to unlock|Requirements update strategy|Finished job processing)/,
+  /^updater \| \d{4}\/\d{2}\/\d{2} .* INFO Results:/,
+  /^proxy \| /,
+  /^\d{4}\/\d{2}\/\d{2} .* \* authenticating git server request/,
+  /^Progress: resolved /,
+  /^Failure running container /,
+  /^Cleaned up container /,
+  /^Cleaning up orphan processes$/,
   /Download action repository/i,
   /Post job cleanup/i
 ];
 
 const ANSI_PATTERN = /[\u001B\u009B][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[a-zA-Z\d]*)*)?\u0007)|(?:(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))/g;
 const CARET_ANSI_PATTERN = /\^\[\[[0-9;]*[A-Za-z]/g;
-const GH_CLI_LOG_PREFIX_PATTERN = /^[^\t\r\n]+\t[^\t\r\n]+\t(?=\d{4}-\d{2}-\d{2}T)/;
+const GH_CLI_LOG_PREFIX_PATTERN = /^[^\t\r\n]+\t[^\t\r\n]+(?:\t\uFEFF?|\s*$)/;
 const GITHUB_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\s+/;
 
 export function normalizeLogLine(line) {
@@ -216,6 +251,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
     if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
     if (/# npm audit report|Severity:\s+(low|moderate|high|critical)|github\.com\/advisories\/GHSA-|severity vulnerabilit|npm audit fix/i.test(line)) score += 5;
+    if (/security_update_not_possible|update_not_possible|latest possible version|earliest fixed version|latest-resolvable-version|lowest-non-vulnerable-version|Error running package manager command/i.test(line)) score += 5;
     if (/Cannot find module|Cannot find package|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Require stack:/i.test(line)) score += 5;
     if (/warning|deprecated/i.test(line)) score += 1;
     if (NOISE.some((pattern) => pattern.test(line.trim()))) score -= 4;

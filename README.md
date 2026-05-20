@@ -37,6 +37,7 @@ Dogfood examples:
 - Classifies common failures, with strongest built-in coverage for Node.js/TypeScript/Playwright projects:
   - Node.js dependency install failures
   - npm security audit failures
+  - dependency updates that cannot reach a fixed non-vulnerable version
   - package export errors
   - missing Node.js packages/modules
   - Playwright failures

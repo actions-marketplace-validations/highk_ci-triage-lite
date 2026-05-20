@@ -47,6 +47,22 @@ test("classifies npm audit security failures", () => {
   assert.match(result.relevantLines.join("\n"), /1 moderate severity vulnerability/);
 });
 
+test("classifies dependency updates that cannot reach a fixed version", () => {
+  const result = analyzeJobLog({
+    jobName: "Dependabot",
+    logText: fixture("dependency-update-not-possible.log")
+  });
+
+  assert.equal(result.type, "dependency-update-not-possible");
+  assert.equal(result.severity, "high");
+  assert.equal(result.confidence, "high");
+  assert.match(result.cause, /cannot resolve a non-vulnerable version/);
+  assert.match(result.next, /dependency constraints/);
+  assert.match(result.relevantLines.join("\n"), /security_update_not_possible/);
+  assert.match(result.relevantLines.join("\n"), /latest-resolvable-version/);
+  assert.match(result.relevantLines.join("\n"), /lowest-non-vulnerable-version/);
+});
+
 test("classifies Tailwind v4 nesting export failures", () => {
   const result = analyzeJobLog({
     jobName: "test / node 22",
@@ -214,4 +230,9 @@ test("normalizes GitHub log timestamps and ANSI escape sequences", () => {
 test("normalizes gh run view job prefixes and caret-rendered ANSI escapes", () => {
   const line = "nightly-test (2)\tUNKNOWN STEP\t2026-05-20T02:01:15.3533423Z     ^[[2m  - waiting for getByTestId('todo-item')^[[22m";
   assert.equal(normalizeLogLine(line), "- waiting for getByTestId('todo-item')");
+});
+
+test("normalizes gh run view job prefixes without timestamps", () => {
+  const line = "Dependabot\tUNKNOWN STEP\tError: The updater encountered one or more errors.";
+  assert.equal(normalizeLogLine(line), "Error: The updater encountered one or more errors.");
 });
