@@ -125,6 +125,53 @@ rules:
 
 For the initial custom-rule support, CI Triage Lite reads a small YAML subset rather than full YAML syntax. Each rule uses one regex-style `match` string. `match`, `type`, `cause`, and `next` are required. `context` and `severity` are optional, and `severity` defaults to `medium`. Custom rules win over built-in rules.
 
+## Built-In Rule Selection
+
+Built-in rules have stable rule ids and broader groups. By default, all built-in groups are enabled. Use group or rule selection when a repository already has another bot for a category, or when one rule creates comment noise for your workflow.
+
+Available groups:
+
+- `core`: generic tests, missing secrets/env, missing tools, network/registry, workflow gates, artifact upload, broad lint/typecheck, toolchain mismatch
+- `javascript`: npm/pnpm/yarn, package exports, missing Node modules, bundler/module resolution
+- `playwright`: Playwright-specific failures and focused reproduction hints
+- `security`: npm audit, CodeQL/code scanning, Trivy/Grype/Snyk-style scanner findings
+- `repo-policy`: commitlint, PR label/title/changelog/coverage gates, generated file drift
+- `dependency-policy`: dependency policy and security-update constraints
+- `dependency`: non-JavaScript dependency resolver failures such as Bundler or Python resolver output
+- `build-tools`: Maven, Gradle, dotnet, and similar build/restore failures
+- `iac`: Terraform/OpenTofu/TFLint
+- `docker`: Docker build failures
+
+Example using `.ci-triage-lite.yml`:
+
+```yaml
+enabled-groups:
+  - core
+  - javascript
+  - playwright
+disabled-rules:
+  - artifact-upload-missing-files
+```
+
+Example using Action inputs:
+
+```yaml
+      - uses: highk/ci-triage-lite@v0
+        with:
+          github-token: ${{ github.token }}
+          enabled-rule-groups: core,javascript,playwright
+          disabled-rules: artifact-upload-missing-files
+```
+
+Rule selection precedence:
+
+- custom `.ci-triage-lite.yml` rules are always enabled
+- `disabled-rules` disables a built-in rule even when its group is enabled
+- `enabled-rules` enables a built-in rule even when its group is disabled
+- `disabled-groups` disables a built-in group
+- `enabled-groups` restricts built-in matching to the listed groups
+- blank selection keeps the default behavior: all built-in groups enabled
+
 ## Usage
 
 Add this job after your normal CI jobs:
@@ -233,6 +280,10 @@ For a custom rule, the output includes your repository-specific type, context, c
 | `max-log-lines` | no | `160` | Maximum relevant log lines to keep per failed job. |
 | `comment-mode` | no | `update` | One of `new`, `update`, `summary-only`. |
 | `redact-patterns` | no | | Newline-separated regular expressions to redact. |
+| `enabled-rule-groups` | no | | Comma-separated built-in rule groups to enable. Leave blank to enable all groups. |
+| `disabled-rule-groups` | no | | Comma-separated built-in rule groups to disable. |
+| `enabled-rules` | no | | Comma-separated built-in rule ids or types to enable even when their group is disabled. |
+| `disabled-rules` | no | | Comma-separated built-in rule ids or types to disable even when their group is enabled. |
 | `fail-on-error` | no | `false` | Set to `true` if this action should fail when triage cannot complete. |
 
 ## Failure Behavior

@@ -8,6 +8,7 @@ The current built-in rules are strongest for Node.js, TypeScript, npm/pnpm/yarn,
 
 Rules should:
 
+- have a stable `id`, `group`, and useful `tags`
 - extract the lines a maintainer would inspect first
 - assign a stable failure type
 - explain the likely cause without overclaiming
@@ -100,6 +101,37 @@ rules:
     context: "Private npm registry"
     severity: high
 ```
+
+## Rule Groups And Selection
+
+Built-in rules should be selectable by both broad group and individual rule id.
+
+Use `group` for coarse product behavior:
+
+- `core`
+- `javascript`
+- `playwright`
+- `security`
+- `repo-policy`
+- `dependency-policy`
+- `dependency`
+- `build-tools`
+- `iac`
+- `docker`
+
+Use `id` for a stable individual on/off switch. The `type` shown in output should stay broader than the implementation rule. For example, `pnpm-frozen-lockfile-config-mismatch` and `yarn-immutable-install` can both output `dependency-install-policy` while keeping separate ids and next actions.
+
+Use `tags` for ecosystem and documentation metadata such as `npm`, `pnpm`, `lockfile`, or `codeql`. Tags are not part of the current public selection API.
+
+Selection precedence:
+
+- custom rules are always enabled
+- disabled rule ids win over enabled groups
+- enabled rule ids can opt back into a disabled group
+- disabled groups win over enabled groups
+- if no enabled groups are configured, all built-in groups are considered enabled
+
+When adding a rule, prefer a specific id and next action over growing a large generic pattern list. This keeps rule selection useful and avoids making one noisy rule disable an entire failure type.
 
 ## Context Hints
 
