@@ -20,6 +20,7 @@ Initial scope:
 - Strongest built-in coverage today is for GitHub Actions projects using Node.js, TypeScript, npm/pnpm/yarn, package exports, and Playwright.
 - General rules also cover missing secrets, missing command-line tools, repository policy checks, workflow gate failures, toolchain version mismatches, build tool failures, code scanning failures, infrastructure-as-code validation, security scanner findings, Docker build failures, network/registry failures, and broad test/lint/typecheck failures.
 - Other stacks can still use custom `.ci-triage-lite.yml` rules, but deeper Python, Ruby, Go, Rust, and JVM rule packs are future work.
+- GitHub API reads for workflow jobs and existing PR comments follow paginated results, so large matrix runs and comment-heavy pull requests are handled without relying on the first 100 items only.
 
 Dogfood examples:
 
@@ -85,6 +86,15 @@ CI Triage Lite starts with deterministic rules because they are:
 - useful even when a provider API key is unavailable
 
 AI summaries are optional. Use them when natural-language synthesis is worth the extra cost and data flow. Leave them off when deterministic triage is enough.
+
+## Current Limits
+
+CI Triage Lite is most useful when a repository has repeated CI failures where opening logs and finding the decisive lines is real work. It is less useful when failures are rare, obvious from the GitHub Actions UI, or already handled by a project-specific bot.
+
+- Built-in rules are strongest for GitHub Actions, Node.js, TypeScript, package managers, Playwright, lint/typecheck, repository policy checks, and common infrastructure/security tooling.
+- Deterministic rules can be wrong or too generic when a project has unusual log formats. Use `.ci-triage-lite.yml` for project-specific recurring failures.
+- Redaction covers common token shapes and user-provided regex patterns. It is not a complete secret scanner.
+- Custom rule config intentionally supports a small YAML subset, not full YAML. Avoid multiline values, anchors, nested objects, and advanced YAML syntax.
 
 ## Custom Rules
 

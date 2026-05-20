@@ -26,8 +26,10 @@ export function getRepo() {
   return { owner, repo: name };
 }
 
-async function githubFetch(path, { token, method = "GET", body, accept = "application/vnd.github+json" } = {}) {
-  const response = await fetch(`https://api.github.com${path}`, {
+const GITHUB_API_BASE = "https://api.github.com";
+
+async function githubFetchResponse(path, { token, method = "GET", body, accept = "application/vnd.github+json" } = {}) {
+  const response = await fetch(`${GITHUB_API_BASE}${path}`, {
     method,
     headers: {
       accept,
@@ -44,14 +46,52 @@ async function githubFetch(path, { token, method = "GET", body, accept = "applic
     throw new Error(`GitHub API ${method} ${path} failed: ${response.status} ${text.slice(0, 300)}`);
   }
 
+  return response;
+}
+
+async function githubFetch(path, options = {}) {
+  const response = await githubFetchResponse(path, options);
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("application/json")) return response.json();
   return response.text();
 }
 
+export function getNextPagePath(linkHeader) {
+  if (!linkHeader) return "";
+
+  for (const part of linkHeader.split(",")) {
+    const match = part.trim().match(/^<([^>]+)>;\s*rel="next"$/);
+    if (!match) continue;
+
+    const nextUrl = new URL(match[1], GITHUB_API_BASE);
+    return `${nextUrl.pathname}${nextUrl.search}`;
+  }
+
+  return "";
+}
+
+async function githubFetchAllPages(path, { token, collectionKey } = {}) {
+  const results = [];
+  let nextPath = path;
+
+  while (nextPath) {
+    const response = await githubFetchResponse(nextPath, { token });
+    const data = await response.json();
+    const items = collectionKey ? data[collectionKey] : data;
+
+    if (Array.isArray(items)) results.push(...items);
+    nextPath = getNextPagePath(response.headers.get("link"));
+  }
+
+  return results;
+}
+
 export async function listFailedJobs({ token, owner, repo, runId }) {
-  const result = await githubFetch(`/repos/${owner}/${repo}/actions/runs/${runId}/jobs?per_page=100`, { token });
-  return (result.jobs || []).filter((job) => job.conclusion === "failure" || job.conclusion === "timed_out");
+  const jobs = await githubFetchAllPages(`/repos/${owner}/${repo}/actions/runs/${runId}/jobs?per_page=100`, {
+    token,
+    collectionKey: "jobs"
+  });
+  return jobs.filter((job) => job.conclusion === "failure" || job.conclusion === "timed_out");
 }
 
 export async function fetchJobLog({ token, owner, repo, jobId }) {
@@ -62,7 +102,7 @@ export async function upsertPrComment({ token, owner, repo, issueNumber, body, m
   if (!issueNumber || mode === "summary-only") return;
 
   if (mode === "update") {
-    const comments = await githubFetch(`/repos/${owner}/${repo}/issues/${issueNumber}/comments?per_page=100`, { token });
+    const comments = await githubFetchAllPages(`/repos/${owner}/${repo}/issues/${issueNumber}/comments?per_page=100`, { token });
     const existing = comments.find((comment) => comment.body?.includes("<!-- ci-triage-lite -->"));
     if (existing) {
       await githubFetch(`/repos/${owner}/${repo}/issues/comments/${existing.id}`, {
