@@ -18,8 +18,8 @@ Developer preview. The current version supports deterministic failure classifica
 Initial scope:
 
 - Strongest built-in coverage today is for GitHub Actions projects using Node.js, TypeScript, npm/pnpm/yarn, package exports, and Playwright.
-- General rules also cover missing secrets, Docker build failures, network/registry failures, and broad test/lint/typecheck failures.
-- Other stacks can still use custom `.ci-triage-lite.yml` rules, but first-class Python, Ruby, Go, Rust, and JVM rule packs are future work.
+- General rules also cover missing secrets, missing command-line tools, repository policy checks, workflow gate failures, toolchain version mismatches, build tool failures, code scanning failures, infrastructure-as-code validation, security scanner findings, Docker build failures, network/registry failures, and broad test/lint/typecheck failures.
+- Other stacks can still use custom `.ci-triage-lite.yml` rules, but deeper Python, Ruby, Go, Rust, and JVM rule packs are future work.
 
 Dogfood examples:
 
@@ -39,12 +39,24 @@ Dogfood examples:
   - package-manager policy failures such as pnpm approve-builds and frozen-lockfile config mismatches
   - npm security audit failures
   - dependency updates that cannot reach a fixed non-vulnerable version
+  - dependency policy audits such as unvetted Rust dependencies
   - package export errors
+  - Ruby/PHP/Python-style dependency resolution failures
   - missing Node.js packages/modules
+  - missing command-line tools
   - bundler module resolution failures
   - Playwright failures
   - TypeScript/ESLint/Prettier-style lint/typecheck failures
+  - RuboCop, markdownlint, ruff, mypy, golangci-lint, and Sonar-style diagnostics
   - commit message lint failures
+  - repository policy checks such as PR labels, title rules, changelog gates, and coverage thresholds
+  - workflow gate failures from required upstream jobs or canceled runs
+  - toolchain version mismatches
+  - Maven, Gradle, and dotnet build/restore failures
+  - CodeQL/code-scanning configuration failures
+  - missing artifact upload outputs
+  - Terraform/OpenTofu formatting, linting, and validation failures
+  - security scanner findings from tools such as Grype or Trivy
   - generated file drift detected by `git diff --exit-code`
   - generic test failures
   - missing environment variables/secrets

@@ -1,0 +1,4 @@
+Uploading failed SARIF file ../codeql-failed-run.sarif
+Analysis upload status is failed.
+CodeQL job status was configuration error.
+##[error]Process completed with exit code 1.

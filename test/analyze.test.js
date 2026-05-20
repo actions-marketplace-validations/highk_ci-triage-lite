@@ -167,6 +167,188 @@ test("classifies commitlint failures and ignores fetched branch noise", () => {
   assert.doesNotMatch(relevant, /\[new branch\]/);
 });
 
+test("classifies repository policy label checks", () => {
+  const result = analyzeJobLog({
+    jobName: "verify-labels",
+    logText: fixture("repository-policy-label.log")
+  });
+
+  assert.equal(result.type, "repository-policy-check");
+  assert.equal(result.severity, "medium");
+  assert.match(result.cause, /repository policy/i);
+  assert.match(result.next, /metadata|title|changelog|documentation/i);
+  assert.match(result.relevantLines[0], /Every PR must have/);
+});
+
+test("classifies changelog policy checks", () => {
+  const result = analyzeJobLog({
+    jobName: "changelog",
+    logText: fixture("changelog-policy.log")
+  });
+
+  assert.equal(result.type, "repository-policy-check");
+  assert.match(result.relevantLines.join("\n"), /Nothing has been added to CHANGELOG\.md/);
+});
+
+test("classifies missing command-line tools", () => {
+  const result = analyzeJobLog({
+    jobName: "android",
+    logText: fixture("missing-command-tool.log")
+  });
+
+  assert.equal(result.type, "missing-command-or-tool");
+  assert.equal(result.severity, "high");
+  assert.match(result.next, /Install or set up/);
+  assert.match(result.relevantLines[0], /sdkmanager: command not found/);
+});
+
+test("classifies toolchain version mismatches", () => {
+  const result = analyzeJobLog({
+    jobName: "go",
+    logText: fixture("go-toolchain-version.log")
+  });
+
+  assert.equal(result.type, "toolchain-version-mismatch");
+  assert.equal(result.severity, "high");
+  assert.match(result.cause, /toolchain/);
+  assert.match(result.relevantLines[0], /requires go >= 1\.25\.0/);
+});
+
+test("classifies golangci-lint config version mismatches before generic lint", () => {
+  const result = analyzeJobLog({
+    jobName: "golangci-lint",
+    logText: fixture("golangci-config-version.log")
+  });
+
+  assert.equal(result.type, "toolchain-version-mismatch");
+  assert.match(result.relevantLines[0], /unsupported version of the configuration/);
+});
+
+test("classifies OpenTofu and Terraform validation failures", () => {
+  const tofu = analyzeJobLog({
+    jobName: "tofu-fmt",
+    logText: fixture("opentofu-fmt.log")
+  });
+  const terraform = analyzeJobLog({
+    jobName: "terraform-lint",
+    logText: fixture("terraform-lint.log")
+  });
+
+  assert.equal(tofu.type, "iac-validation");
+  assert.equal(terraform.type, "iac-validation");
+  assert.match(tofu.next, /Terraform\/OpenTofu/);
+  assert.match(terraform.relevantLines[0], /terraform_unused_declarations/);
+});
+
+test("classifies dependency policy audits", () => {
+  const result = analyzeJobLog({
+    jobName: "vet-dependencies",
+    logText: fixture("cargo-vet.log")
+  });
+
+  assert.equal(result.type, "dependency-policy-audit");
+  assert.equal(result.severity, "high");
+  assert.match(result.relevantLines.join("\n"), /Vetting Failed/);
+  assert.match(result.next, /audit|exception/);
+});
+
+test("classifies security scanner findings", () => {
+  const result = analyzeJobLog({
+    jobName: "grype",
+    logText: fixture("security-scan-high.log")
+  });
+
+  assert.equal(result.type, "security-scan-failure");
+  assert.equal(result.severity, "high");
+  assert.match(result.relevantLines.join("\n"), /BUILD FAILED: Found 12 HIGH/);
+});
+
+test("classifies Ruby Bundler dependency resolution failures", () => {
+  const result = analyzeJobLog({
+    jobName: "rubocop",
+    logText: fixture("bundler-resolution.log")
+  });
+
+  assert.equal(result.type, "dependency-install");
+  assert.match(result.relevantLines[0], /version solving has failed|Gemfile depends/);
+});
+
+test("classifies markdownlint failures as lint/typecheck", () => {
+  const result = analyzeJobLog({
+    jobName: "markdown-check",
+    logText: fixture("markdownlint.log")
+  });
+
+  assert.equal(result.type, "lint-or-typecheck");
+  assert.match(result.relevantLines[0], /MD060/);
+});
+
+test("classifies Maven and dotnet build tool failures", () => {
+  const maven = analyzeJobLog({
+    jobName: "maven",
+    logText: fixture("maven-missing-profile.log")
+  });
+  const dotnet = analyzeJobLog({
+    jobName: "dotnet",
+    logText: fixture("dotnet-restore.log")
+  });
+
+  assert.equal(maven.type, "build-tool-failure");
+  assert.equal(dotnet.type, "build-tool-failure");
+  assert.match(maven.relevantLines[0], /requested profiles/);
+  assert.match(dotnet.relevantLines[0], /MSB3202|Failed to restore project/);
+});
+
+test("classifies Docker login credential failures as missing secrets", () => {
+  const result = analyzeJobLog({
+    jobName: "docker-login",
+    logText: fixture("docker-login-credentials.log")
+  });
+
+  assert.equal(result.type, "missing-secret-or-env");
+  assert.match(result.relevantLines[0], /Username and password required/);
+});
+
+test("classifies CodeQL configuration failures", () => {
+  const result = analyzeJobLog({
+    jobName: "codeql",
+    logText: fixture("codeql-configuration.log")
+  });
+
+  assert.equal(result.type, "code-scanning-failure");
+  assert.match(result.relevantLines[0], /CodeQL job status|Analysis upload status|Uploading failed SARIF/);
+});
+
+test("classifies missing artifact upload outputs", () => {
+  const result = analyzeJobLog({
+    jobName: "upload-artifact",
+    logText: fixture("artifact-upload-missing.log")
+  });
+
+  assert.equal(result.type, "artifact-upload-missing-files");
+  assert.match(result.relevantLines.join("\n"), /No artifacts will be uploaded/);
+});
+
+test("classifies workflow gate failures", () => {
+  const result = analyzeJobLog({
+    jobName: "merge-gate",
+    logText: fixture("workflow-gate.log")
+  });
+
+  assert.equal(result.type, "workflow-gate-failure");
+  assert.match(result.next, /upstream failed job|canceled/);
+});
+
+test("classifies pytest notebook failures as test failures", () => {
+  const result = analyzeJobLog({
+    jobName: "pytest",
+    logText: fixture("pytest-notebook.log")
+  });
+
+  assert.equal(result.type, "test-failure");
+  assert.match(result.relevantLines[0], /Notebook cell execution failed|FAILED/);
+});
+
 test("classifies generic package export failures without library context", () => {
   const result = analyzeJobLog({
     jobName: "test",

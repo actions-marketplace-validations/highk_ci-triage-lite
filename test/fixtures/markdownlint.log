@@ -1,0 +1,4 @@
+Run markdownlint-cli2
+activemq/CVE-2023-46604/README.zh-cn.md:19:13 error MD060/table-column-style Table column style [Table pipe does not align with header for style "aligned"]
+activemq/CVE-2023-46604/README.zh-cn.md:19:25 error MD060/table-column-style Table column style [Table pipe does not align with header for style "aligned"]
+##[error]Process completed with exit code 1.

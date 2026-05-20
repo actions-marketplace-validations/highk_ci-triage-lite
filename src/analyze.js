@@ -37,10 +37,31 @@ const RULES = [
       /ERR_PNPM_/i,
       /yarn install.*failed/i,
       /Could not resolve dependency/i,
-      /No matching version found/i
+      /No matching version found/i,
+      /version solving has failed/i,
+      /because Gemfile depends on/i,
+      /Bundler could not find compatible versions/i,
+      /Your requirements could not be resolved to an installable set of packages/i,
+      /ResolutionImpossible/i
     ],
     cause: "Package installation or dependency resolution failed.",
     next: "Re-run the package-manager command locally, inspect the lockfile diff, and verify registry/auth configuration."
+  },
+  {
+    type: "dependency-policy-audit",
+    severity: "high",
+    minHits: 2,
+    patterns: [
+      /cargo vet --locked/i,
+      /Vetting Failed/i,
+      /\d+ unvetted dependenc/i,
+      /missing \["safe-to-(?:run|deploy)"\]/i,
+      /cargo-deny/i,
+      /Check deny bans/i,
+      /\b(?:banned|denied|unmaintained|unsound|vulnerab(?:ility|ilities?))\b/i
+    ],
+    cause: "A dependency policy or supply-chain audit rejected one or more dependencies.",
+    next: "Review the dependency audit output, add or update the required audit/exception metadata, or change the dependency before rerunning CI."
   },
   {
     type: "dependency-security-audit",
@@ -77,6 +98,11 @@ const RULES = [
       /FAIL\s+[\w./-]+/i,
       /failed tests?/i,
       /AssertionError/i,
+      /Traceback \(most recent call last\)/i,
+      /Notebook cell execution failed/i,
+      /short test summary info/i,
+      /\bFAILED\s+[\w./:-]+/,
+      /\d+\s+failed,\s+\d+\s+passed/i,
       /^Error: .+/m,
       /Expected .* Received/i,
       /Tests:\s+\d+\s+failed/i
@@ -112,7 +138,10 @@ const RULES = [
       /Environment variable .* is required/i,
       /Failed to fetch federated token from GitHub/i,
       /write permissions to id-token/i,
-      /auth-type.*correct/i
+      /auth-type.*correct/i,
+      /Username and password required/i,
+      /input must be set to a non-empty string/i,
+      /ensure it is available in this workflow context/i
     ],
     cause: "A required secret or environment variable appears to be missing.",
     next: "Check repository/environment secrets and confirm the workflow exposes the variable to the failing step."
@@ -130,6 +159,31 @@ const RULES = [
     next: "Rewrite the flagged commit subject or body to match the repository's conventional commit rules, then rerun the commit lint job."
   },
   {
+    type: "repository-policy-check",
+    severity: "medium",
+    patterns: [
+      /Every PR must have/i,
+      /Did not find a backport label/i,
+      /Validate PR Title/i,
+      /subjectPatternError/i,
+      /The PR title must/i,
+      /Nothing has been added to CHANGELOG\.md/i,
+      /Changelog differences:/i,
+      /BLOCK \[[^\]]+\]/i,
+      /does not have sufficient net approvals/i,
+      /Missing approvals from:/i,
+      /Approval threshold:/i,
+      /Scope Guard.*drift/i,
+      /Modo --strict: bloqueando/i,
+      /controller\(s\) .*declarados/i,
+      /Empty issue, please add at least one/i,
+      /failedThreshold/i,
+      /coverage.*threshold/i
+    ],
+    cause: "A repository policy check failed before or outside the main test suite.",
+    next: "Update the PR metadata, title, changelog, documentation, or policy-specific file requested by the failing check, then rerun CI."
+  },
+  {
     type: "missing-package-or-module",
     severity: "high",
     patterns: [
@@ -142,6 +196,19 @@ const RULES = [
     ],
     cause: "A required package or module is missing from the runtime environment.",
     next: "Check that the package is declared in dependencies, installed in CI, and compatible with the job runtime."
+  },
+  {
+    type: "missing-command-or-tool",
+    severity: "high",
+    patterns: [
+      /(?:line \d+:\s*)?[A-Za-z0-9._/-]+:\s+command not found/i,
+      /command not found:\s+[A-Za-z0-9._/-]+/i,
+      /No results matching query were found for .+/i,
+      /executable file not found in \$?PATH/i,
+      /Unable to locate executable file:/i
+    ],
+    cause: "The CI job expected a command-line tool that was not available on the runner.",
+    next: "Install or set up the missing tool before the failing step, verify PATH changes, and pin the setup action or tool version when needed."
   },
   {
     type: "module-resolution-error",
@@ -157,6 +224,20 @@ const RULES = [
     next: "Check that the imported package or file exists, is declared in dependencies, and matches the bundler's module resolution settings."
   },
   {
+    type: "toolchain-version-mismatch",
+    severity: "high",
+    patterns: [
+      /go\.mod requires go >= .+ \(running go .+\)/i,
+      /requires go >= .+ running go/i,
+      /unsupported version of the configuration/i,
+      /Unsupported class file major version/i,
+      /The current .+ version .+ is not supported/i,
+      /requires .+ version .+ or (?:later|newer)/i
+    ],
+    cause: "The job is running with a toolchain or configuration version that is incompatible with the project.",
+    next: "Align the CI setup version with the project metadata, lockfile, or tool config before rerunning the failing job."
+  },
+  {
     type: "generated-files-outdated",
     severity: "medium",
     minHits: 2,
@@ -168,6 +249,70 @@ const RULES = [
     ],
     cause: "A generated file changed after running the repository's generation step.",
     next: "Run the generation command locally, review the generated diff, commit the updated generated files, and rerun CI."
+  },
+  {
+    type: "build-tool-failure",
+    severity: "high",
+    patterns: [
+      /FAILURE: Build failed with an exception/i,
+      /BUILD FAILED in .+/i,
+      /Failed to execute goal/i,
+      /\[ERROR\] The requested profiles .+ do not exist/i,
+      /MissingProfilesException/i,
+      /error MSB\d{4}/i,
+      /Failed to restore project/i
+    ],
+    cause: "A language build tool failed during build, restore, or project configuration.",
+    next: "Run the same build command locally, inspect the first build-tool diagnostic, and fix the project configuration, missing file, or failing build task."
+  },
+  {
+    type: "code-scanning-failure",
+    severity: "medium",
+    patterns: [
+      /CodeQL job status was configuration error/i,
+      /Analysis upload status is failed/i,
+      /Uploading failed SARIF file/i,
+      /codeql-failed-run\.sarif/i
+    ],
+    cause: "A code scanning analysis job failed because the scanner or analysis configuration did not complete successfully.",
+    next: "Inspect the CodeQL or scanner diagnostic output, fix the analysis configuration or extractor failure, and rerun the code scanning job."
+  },
+  {
+    type: "artifact-upload-missing-files",
+    severity: "medium",
+    patterns: [
+      /No files were found with the provided path/i,
+      /No artifacts will be uploaded/i,
+      /Multiple search paths detected/i,
+      /Path does not exist:/
+    ],
+    cause: "An artifact upload step could not find the expected report or output files.",
+    next: "Check whether the earlier build/test step produced the expected files and update the artifact path or generation step before rerunning CI."
+  },
+  {
+    type: "workflow-gate-failure",
+    severity: "medium",
+    patterns: [
+      /Some of the required to succeed jobs failed/i,
+      /required .* jobs failed/i,
+      /The operation was canceled/i
+    ],
+    cause: "A workflow gate failed because an upstream required job failed or the run was canceled.",
+    next: "Open the upstream failed job named by the gate or rerun the workflow if the job was canceled before changing code."
+  },
+  {
+    type: "iac-validation",
+    severity: "medium",
+    patterns: [
+      /Terraform exited with code \d+/i,
+      /OpenTofu exited with code \d+/i,
+      /Failure during .*\/(?:tofu|terraform) call : exited with code \d+/i,
+      /\b(?:terraform|tofu) fmt\b.*(?:-check|-diff)/i,
+      /terraform_unused_declarations/i,
+      /\btflint\b/i
+    ],
+    cause: "Infrastructure-as-code formatting, linting, or validation failed.",
+    next: "Run the same Terraform/OpenTofu lint, fmt, or validation command locally, review the reported file or diff, and commit the corrected IaC changes."
   },
   {
     type: "docker-build",
@@ -183,11 +328,32 @@ const RULES = [
     next: "Check Dockerfile paths, build context, base image availability, and the exact failing layer."
   },
   {
+    type: "security-scan-failure",
+    severity: "high",
+    minHits: 2,
+    patterns: [
+      /BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)/i,
+      /\b(?:Grype|Trivy|Snyk)\b/i,
+      /\d+\s+(?:LOW|MEDIUM|HIGH|CRITICAL)\b/i,
+      /\bCVE-\d{4}-\d+\b/i,
+      /vulnerabilit(?:y|ies) (?:found|detected)/i
+    ],
+    cause: "A security scanner found vulnerabilities or policy-blocking findings.",
+    next: "Review the scanner report, update or suppress affected packages/images according to repository policy, and rerun the scan."
+  },
+  {
     type: "lint-or-typecheck",
     severity: "medium",
     patterns: [
       /eslint/i,
       /prettier/i,
+      /rubocop/i,
+      /markdownlint/i,
+      /error MD\d{3}\//i,
+      /golangci-lint/i,
+      /ruff (?:format|check)/i,
+      /\bmypy\b/i,
+      /SonarScanner execution/i,
       /tsc .* exited/i,
       /Type .* is not assignable/i,
       /TS\d{4}/
@@ -282,12 +448,23 @@ const TYPE_PRIORITY = new Map([
   ["package-export-error", 40],
   ["dependency-install-policy", 40],
   ["dependency-update-not-possible", 40],
+  ["dependency-policy-audit", 40],
   ["playwright-failure", 35],
   ["module-resolution-error", 35],
   ["generated-files-outdated", 35],
   ["commit-message-lint", 35],
-  ["missing-package-or-module", 30],
+  ["repository-policy-check", 35],
+  ["toolchain-version-mismatch", 38],
+  ["missing-command-or-tool", 34],
+  ["build-tool-failure", 34],
+  ["code-scanning-failure", 34],
+  ["docker-build", 34],
+  ["iac-validation", 35],
+  ["security-scan-failure", 35],
+  ["missing-package-or-module", 37],
   ["missing-secret-or-env", 30],
+  ["artifact-upload-missing-files", 25],
+  ["workflow-gate-failure", 24],
   ["dependency-security-audit", 30],
   ["dependency-install", 20],
   ["lint-or-typecheck", 20],
@@ -329,7 +506,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     let score = 0;
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
     if (/npm ERR!|npm error|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
-    if (/Failed to fetch federated token from GitHub|write permissions to id-token|auth-type.*correct/i.test(line)) score += 6;
+    if (/Failed to fetch federated token from GitHub|write permissions to id-token|auth-type.*correct|Username and password required|input must be set to a non-empty string|ensure it is available in this workflow context/i.test(line)) score += 6;
     if (/ERR_PNPM_IGNORED_BUILDS|pnpm approve-builds|ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|Cannot proceed with the frozen installation|settings\.[A-Za-z0-9_-]+.*doesn't match/i.test(line)) score += 6;
     if (/commitlint|subject must not be .* \[subject-case\]|found \d+ problems?, \d+ warnings?|conventional-changelog\/commitlint/i.test(line)) score += 6;
     if (/# npm audit report|Severity:\s+(low|moderate|high|critical)|github\.com\/advisories\/GHSA-|severity vulnerabilit|npm audit fix/i.test(line)) score += 5;
@@ -337,6 +514,19 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     if (/git diff --exit-code|^diff --git a\/|Please do NOT modify this file|public\/mockServiceWorker\.js/i.test(line)) score += 5;
     if (/security_update_not_possible|update_not_possible|latest possible version|earliest fixed version|latest-resolvable-version|lowest-non-vulnerable-version|Error running package manager command/i.test(line)) score += 5;
     if (/Cannot find module|Cannot find package|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Require stack:/i.test(line)) score += 5;
+    if (/version solving has failed|because Gemfile depends on|Bundler could not find compatible versions|Your requirements could not be resolved|ResolutionImpossible/i.test(line)) score += 6;
+    if (/cargo vet --locked|Vetting Failed|\d+ unvetted dependenc|missing \["safe-to-(?:run|deploy)"\]|cargo-deny|Check deny bans/i.test(line)) score += 6;
+    if (/Every PR must have|Did not find a backport label|Validate PR Title|subjectPatternError|Nothing has been added to CHANGELOG\.md|BLOCK \[[^\]]+\]|does not have sufficient net approvals|Missing approvals from:|Approval threshold:|Scope Guard.*drift|Modo --strict: bloqueando|controller\(s\) .*declarados|Empty issue, please add at least one|failedThreshold|coverage.*threshold/i.test(line)) score += 6;
+    if (/(?:line \d+:\s*)?[A-Za-z0-9._/-]+:\s+command not found|No results matching query were found for|executable file not found in \$?PATH|Unable to locate executable file:/i.test(line)) score += 6;
+    if (/go\.mod requires go >=|unsupported version of the configuration|Unsupported class file major version|requires .+ version .+ or (?:later|newer)/i.test(line)) score += 6;
+    if (/FAILURE: Build failed with an exception|BUILD FAILED in|Failed to execute goal|\[ERROR\] The requested profiles|MissingProfilesException|error MSB\d{4}|Failed to restore project/i.test(line)) score += 6;
+    if (/CodeQL job status was configuration error|Analysis upload status is failed|Uploading failed SARIF file|codeql-failed-run\.sarif/i.test(line)) score += 6;
+    if (/No files were found with the provided path|No artifacts will be uploaded|Multiple search paths detected|Path does not exist:/i.test(line)) score += 5;
+    if (/Some of the required to succeed jobs failed|required .* jobs failed|The operation was canceled/i.test(line)) score += 5;
+    if (/Terraform exited with code|OpenTofu exited with code|Failure during .*\/(?:tofu|terraform) call|\b(?:terraform|tofu) fmt\b.*(?:-check|-diff)|terraform_unused_declarations|\btflint\b/i.test(line)) score += 6;
+    if (/BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)|\b(?:Grype|Trivy|Snyk)\b|\bCVE-\d{4}-\d+\b|vulnerabilit(?:y|ies) (?:found|detected)/i.test(line)) score += 6;
+    if (/rubocop|markdownlint|error MD\d{3}\/|golangci-lint|ruff (?:format|check)|\bmypy\b|SonarScanner execution/i.test(line)) score += 5;
+    if (/Traceback \(most recent call last\)|Notebook cell execution failed|short test summary info|\d+\s+failed,\s+\d+\s+passed/i.test(line) || /\bFAILED\s+[\w./:-]+/.test(line)) score += 6;
     if (/warning|deprecated/i.test(line)) score += 1;
     if (NOISE.some((pattern) => pattern.test(line.trim()))) score -= 4;
 
@@ -344,20 +534,24 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
       const start = Math.max(0, index - 2);
       const end = Math.min(lines.length, index + 3);
       for (let cursor = start; cursor < end; cursor += 1) {
-        scored.push({ index: cursor, line: lines[cursor] });
+        scored.push({ index: cursor, line: lines[cursor], score: Math.max(1, score - Math.abs(cursor - index)) });
       }
     }
   }
 
   const seen = new Set();
-  const relevant = [];
-  for (const entry of scored.sort((a, b) => a.index - b.index)) {
+  const selected = [];
+  for (const entry of scored.sort((a, b) => b.score - a.score || a.index - b.index)) {
     if (seen.has(entry.index)) continue;
     seen.add(entry.index);
     const trimmed = entry.line.slice(0, 500);
-    if (trimmed.trim() && !NOISE.some((pattern) => pattern.test(trimmed.trim()))) relevant.push(trimmed);
-    if (relevant.length >= maxLines) break;
+    if (trimmed.trim() && !NOISE.some((pattern) => pattern.test(trimmed.trim()))) {
+      selected.push({ index: entry.index, line: trimmed });
+    }
+    if (selected.length >= maxLines) break;
   }
+
+  const relevant = selected.sort((a, b) => a.index - b.index).map((entry) => entry.line);
 
   if (relevant.length === 0) {
     return lines.filter((line) => line.trim()).slice(-Math.min(maxLines, 40));
@@ -498,6 +692,25 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /found \d+ problems?, \d+ warnings?/i,
     /conventional-changelog\/commitlint/i
   ],
+  "repository-policy-check": [
+    /Every PR must have/i,
+    /Did not find a backport label/i,
+    /Validate PR Title/i,
+    /subjectPatternError/i,
+    /The PR title must/i,
+    /Nothing has been added to CHANGELOG\.md/i,
+    /Changelog differences:/i,
+    /BLOCK \[[^\]]+\]/i,
+    /does not have sufficient net approvals/i,
+    /Missing approvals from:/i,
+    /Approval threshold:/i,
+    /Scope Guard.*drift/i,
+    /Modo --strict: bloqueando/i,
+    /controller\(s\) .*declarados/i,
+    /Empty issue, please add at least one/i,
+    /failedThreshold/i,
+    /coverage.*threshold/i
+  ],
   "dependency-install-policy": [
     /ERR_PNPM_IGNORED_BUILDS/i,
     /pnpm approve-builds/i,
@@ -513,7 +726,21 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /npm error/i,
     /ERR_PNPM_/i,
     /Could not resolve dependency/i,
-    /No matching version found/i
+    /No matching version found/i,
+    /version solving has failed/i,
+    /because Gemfile depends on/i,
+    /Bundler could not find compatible versions/i,
+    /Your requirements could not be resolved/i,
+    /ResolutionImpossible/i
+  ],
+  "dependency-policy-audit": [
+    /cargo vet --locked/i,
+    /Vetting Failed/i,
+    /\d+ unvetted dependenc/i,
+    /missing \["safe-to-(?:run|deploy)"\]/i,
+    /cargo-deny/i,
+    /Check deny bans/i,
+    /\b(?:banned|denied|unmaintained|unsound|vulnerab(?:ility|ilities?))\b/i
   ],
   "dependency-security-audit": [
     /# npm audit report/i,
@@ -525,7 +752,10 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /Missing required.*(env|secret|environment)/i,
     /Environment variable .* is required/i,
     /Failed to fetch federated token from GitHub/i,
-    /write permissions to id-token/i
+    /write permissions to id-token/i,
+    /Username and password required/i,
+    /input must be set to a non-empty string/i,
+    /ensure it is available in this workflow context/i
   ],
   "missing-package-or-module": [
     /Cannot find module/i,
@@ -533,6 +763,13 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /ERR_MODULE_NOT_FOUND/i,
     /MODULE_NOT_FOUND/i,
     /Require stack:/i
+  ],
+  "missing-command-or-tool": [
+    /(?:line \d+:\s*)?[A-Za-z0-9._/-]+:\s+command not found/i,
+    /command not found:\s+[A-Za-z0-9._/-]+/i,
+    /No results matching query were found for .+/i,
+    /executable file not found in \$?PATH/i,
+    /Unable to locate executable file:/i
   ],
   "package-export-error": [
     /ERR_PACKAGE_PATH_NOT_EXPORTED/i,
@@ -556,21 +793,82 @@ const PRIMARY_EVIDENCE_PATTERNS = {
     /Module not found:.*(?:Can't|Cannot) resolve/i,
     /Cannot resolve module/i
   ],
+  "toolchain-version-mismatch": [
+    /go\.mod requires go >= .+ \(running go .+\)/i,
+    /requires go >= .+ running go/i,
+    /unsupported version of the configuration/i,
+    /Unsupported class file major version/i,
+    /The current .+ version .+ is not supported/i,
+    /requires .+ version .+ or (?:later|newer)/i
+  ],
   "generated-files-outdated": [
     /git diff --exit-code/i,
     /^diff --git a\//i,
     /Please do NOT modify this file/i,
     /public\/mockServiceWorker\.js/i
   ],
+  "build-tool-failure": [
+    /FAILURE: Build failed with an exception/i,
+    /BUILD FAILED in .+/i,
+    /Failed to execute goal/i,
+    /\[ERROR\] The requested profiles .+ do not exist/i,
+    /MissingProfilesException/i,
+    /error MSB\d{4}/i,
+    /Failed to restore project/i
+  ],
+  "code-scanning-failure": [
+    /CodeQL job status was configuration error/i,
+    /Analysis upload status is failed/i,
+    /Uploading failed SARIF file/i,
+    /codeql-failed-run\.sarif/i
+  ],
+  "artifact-upload-missing-files": [
+    /No files were found with the provided path/i,
+    /No artifacts will be uploaded/i,
+    /Multiple search paths detected/i,
+    /Path does not exist:/i
+  ],
+  "workflow-gate-failure": [
+    /Some of the required to succeed jobs failed/i,
+    /required .* jobs failed/i,
+    /The operation was canceled/i
+  ],
+  "iac-validation": [
+    /Terraform exited with code \d+/i,
+    /OpenTofu exited with code \d+/i,
+    /Failure during .*\/(?:tofu|terraform) call : exited with code \d+/i,
+    /\b(?:terraform|tofu) fmt\b.*(?:-check|-diff)/i,
+    /terraform_unused_declarations/i,
+    /\btflint\b/i
+  ],
+  "security-scan-failure": [
+    /BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)/i,
+    /\b(?:Grype|Trivy|Snyk)\b/i,
+    /\d+\s+(?:LOW|MEDIUM|HIGH|CRITICAL)\b/i,
+    /\bCVE-\d{4}-\d+\b/i,
+    /vulnerabilit(?:y|ies) (?:found|detected)/i
+  ],
   "lint-or-typecheck": [
     /eslint/i,
     /prettier/i,
+    /rubocop/i,
+    /markdownlint/i,
+    /error MD\d{3}\//i,
+    /golangci-lint/i,
+    /ruff (?:format|check)/i,
+    /\bmypy\b/i,
+    /SonarScanner execution/i,
     /TS\d{4}/,
     /Type .* is not assignable/i
   ],
   "test-failure": [
     /FAIL\s+[\w./-]+/i,
     /AssertionError/i,
+    /Traceback \(most recent call last\)/i,
+    /Notebook cell execution failed/i,
+    /short test summary info/i,
+    /\bFAILED\s+[\w./:-]+/,
+    /\d+\s+failed,\s+\d+\s+passed/i,
     /^Error: .+/i,
     /Expected .* Received/i,
     /Tests:\s+\d+\s+failed/i
@@ -619,6 +917,20 @@ function analysisSignature(analysis) {
     || /ERR_MODULE_NOT_FOUND/i.test(line)
     || /MODULE_NOT_FOUND/i.test(line)
     || /Install (?:@[^/\s]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?/i.test(line)
+    || /(?:line \d+:\s*)?[A-Za-z0-9._/-]+:\s+command not found/i.test(line)
+    || /Vetting Failed|\d+ unvetted dependenc|missing \["safe-to-(?:run|deploy)"\]/i.test(line)
+    || /Every PR must have|Did not find a backport label|subjectPatternError|Nothing has been added to CHANGELOG\.md|BLOCK \[[^\]]+\]|does not have sufficient net approvals|Missing approvals from:|Modo --strict: bloqueando|Empty issue, please add at least one/i.test(line)
+    || /go\.mod requires go >=|unsupported version of the configuration|Unsupported class file major version/i.test(line)
+    || /FAILURE: Build failed with an exception|BUILD FAILED in|Failed to execute goal|MissingProfilesException|error MSB\d{4}|Failed to restore project/i.test(line)
+    || /CodeQL job status was configuration error|Analysis upload status is failed|Uploading failed SARIF file|codeql-failed-run\.sarif/i.test(line)
+    || /No files were found with the provided path|No artifacts will be uploaded|Path does not exist:/i.test(line)
+    || /Some of the required to succeed jobs failed|required .* jobs failed|The operation was canceled/i.test(line)
+    || /Terraform exited with code|OpenTofu exited with code|terraform_unused_declarations|Failure during .*\/(?:tofu|terraform) call/i.test(line)
+    || /BUILD FAILED: Found \d+ (?:LOW|MEDIUM|HIGH|CRITICAL)|\bCVE-\d{4}-\d+\b/i.test(line)
+    || /version solving has failed|because Gemfile depends on|Your requirements could not be resolved/i.test(line)
+    || /error MD\d{3}\/|SonarScanner execution/i.test(line)
+    || /Notebook cell execution failed|short test summary info|\d+\s+failed,\s+\d+\s+passed/i.test(line)
+    || /\bFAILED\s+[\w./:-]+/.test(line)
     || /TimeoutError/i.test(line)
     || /AssertionError/i.test(line)
     || /TS\d{4}/.test(line)

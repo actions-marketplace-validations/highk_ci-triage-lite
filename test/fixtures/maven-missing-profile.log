@@ -1,0 +1,4 @@
+Run ./mvnw --errors --batch-mode -P run-its verify
+[ERROR] The requested profiles [run-its] could not be activated or deactivated because they do not exist. -> [Help 1]
+org.apache.maven.MissingProfilesException: The requested profiles [run-its] could not be activated or deactivated because they do not exist.
+##[error]Process completed with exit code 1.

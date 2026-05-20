@@ -1,0 +1,4 @@
+Run dotnet restore
+/usr/share/dotnet/sdk/10.0.201/NuGet.targets(519,5): error MSB3202: The project file "/home/runner/work/project/Source/Missing.csproj" was not found. [/home/runner/work/project/project.sln]
+##[error]Failed to restore project: ./project.sln
+##[error]Process completed with exit code 1.

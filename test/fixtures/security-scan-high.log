@@ -1,0 +1,5 @@
+Run grype scan
+Grype scan completed
+============================================
+BUILD FAILED: Found 12 HIGH
+##[error]Process completed with exit code 1.

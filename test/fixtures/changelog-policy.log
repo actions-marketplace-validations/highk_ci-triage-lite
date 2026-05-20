@@ -1,0 +1,4 @@
+Run ./scripts/check-changelog
+Changelog differences:
+ERROR - Nothing has been added to CHANGELOG.md
+##[error]Process completed with exit code 1.

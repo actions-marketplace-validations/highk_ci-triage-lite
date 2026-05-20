@@ -1,0 +1,7 @@
+Run tofu fmt -check -diff -recursive .
+tofu fmt -check -diff -recursive .
+modules/function/main.tf
+--- old/modules/function/main.tf
++++ new/modules/function/main.tf
+Failure during /root/.tenv/OpenTofu/1.10.5/tofu call : exited with code 3
+##[error]Process completed with exit code 3.

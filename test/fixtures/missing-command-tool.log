@@ -1,0 +1,3 @@
+Run sdkmanager "platforms;android-36"
+/home/runner/work/_temp/build.sh: line 1: sdkmanager: command not found
+##[error]Process completed with exit code 127.

@@ -1,0 +1,5 @@
+Run bundle lock
+hammer_cli_katello cannot be used.
+So, because Gemfile depends on hammer_cli_katello >= 0,
+version solving has failed.
+##[error]Process completed with exit code 6.

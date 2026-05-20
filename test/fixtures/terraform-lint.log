@@ -1,0 +1,4 @@
+Run terraform validate
+1 issue(s) found:
+##[warning]variables.tf:26:1: Warning - variable "intra_subnet_ids" is declared but not used (terraform_unused_declarations)
+##[error]Process completed with exit code 2.

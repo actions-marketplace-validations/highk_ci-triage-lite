@@ -1,0 +1,4 @@
+Run merge gate
+# required status checks
+# Some of the required to succeed jobs failed
+##[error]Process completed with exit code 1.

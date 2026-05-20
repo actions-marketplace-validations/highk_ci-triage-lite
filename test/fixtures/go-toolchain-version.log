@@ -1,0 +1,4 @@
+Run make test
+go: go.mod requires go >= 1.25.0 (running go 1.24.13; GOTOOLCHAIN=local)
+make[1]: *** [Makefile:21: app] Error 1
+##[error]Process completed with exit code 2.

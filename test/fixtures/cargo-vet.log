@@ -1,0 +1,7 @@
+Run cargo vet --locked
+cargo vet --locked
+Vetting Failed!
+40 unvetted dependencies:
+  autocfg:1.4.0 missing ["safe-to-run"]
+  bitfield-struct:0.12.1 missing ["safe-to-deploy"]
+##[error]Process completed with exit code 255.

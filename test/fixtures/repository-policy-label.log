@@ -1,0 +1,6 @@
+Verify PR has label starting with 'cl-'
+script: const labels = context.payload.pull_request.labels.map(label => label.name.toLowerCase());
+if (!labels.some(label => label.startsWith('cl-'))) {
+  core.setFailed("Every PR must have at least one label starting with 'cl-'.");
+}
+##[error]Every PR must have at least one label starting with 'cl-'.

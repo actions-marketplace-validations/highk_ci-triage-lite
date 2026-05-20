@@ -1,0 +1,7 @@
+=================================== FAILURES ===================================
+Notebook cell execution failed
+Traceback (most recent call last)
+ValueError: No registered toolkits can provide the capability "assign_partial_charges"
+=========================== short test summary info ============================
+FAILED examples/toolkit_showcase/toolkit_showcase.ipynb::Cell 9
+============= 1 failed, 83 passed, 2 skipped in 172.17s ==============
