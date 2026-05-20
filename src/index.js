@@ -15,6 +15,10 @@ async function main() {
   const apiKey = readInput("openai-api-key");
   const baseUrl = readInput("openai-base-url", "https://api.openai.com/v1");
   const model = readInput("model", "gpt-5.4-mini");
+  const temperature = readInput("temperature");
+  const maxTokens = readInput("max-tokens");
+  const reasoningEffort = readInput("reasoning-effort");
+  const extraBodyJson = readInput("extra-body-json");
   const maxLogLines = Number(readInput("max-log-lines", "160"));
   const commentMode = readInput("comment-mode", "update");
   const redactPatterns = readInput("redact-patterns", "").split(/\r?\n/).filter(Boolean);
@@ -47,7 +51,16 @@ async function main() {
   let aiSummary = "";
   if (apiKey) {
     try {
-      aiSummary = await summarizeWithOpenAI({ apiKey, baseUrl, model, analyses });
+      aiSummary = await summarizeWithOpenAI({
+        apiKey,
+        baseUrl,
+        model,
+        analyses,
+        temperature,
+        maxTokens,
+        reasoningEffort,
+        extraBodyJson
+      });
     } catch (error) {
       aiSummary = `AI summary failed: \`${error.message}\``;
     }

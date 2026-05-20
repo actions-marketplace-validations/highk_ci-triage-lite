@@ -27,6 +27,8 @@ Example failure classes:
 
 It is fail-soft by default, so the triage step should not block your PR if the tool itself has a problem.
 
+AI summaries are optional and use a configurable OpenAI-compatible `/chat/completions` endpoint, so you can point it at OpenAI, DeepSeek, OpenRouter, LiteLLM, or another compatible gateway.
+
 Usage:
 
 ```yaml

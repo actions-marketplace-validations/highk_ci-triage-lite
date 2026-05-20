@@ -20,6 +20,18 @@ inputs:
     description: Model to use when openai-api-key is provided.
     required: false
     default: gpt-5.4-mini
+  temperature:
+    description: Optional chat completions temperature. Leave blank to omit.
+    required: false
+  max-tokens:
+    description: Optional maximum output tokens for the AI summary. Leave blank to omit.
+    required: false
+  reasoning-effort:
+    description: Optional OpenAI reasoning effort value. Leave blank to omit.
+    required: false
+  extra-body-json:
+    description: Optional JSON object merged into the chat completions request body for provider-specific settings.
+    required: false
   max-log-lines:
     description: Maximum number of relevant log lines to keep per failed job.
     required: false

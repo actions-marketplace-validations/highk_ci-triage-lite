@@ -76,6 +76,32 @@ For AI-assisted summaries:
           github-token: ${{ github.token }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           model: gpt-5.4-mini
+          reasoning-effort: low
+```
+
+For OpenAI-compatible providers:
+
+```yaml
+      - uses: highk/ci-triage-lite@v0
+        with:
+          github-token: ${{ github.token }}
+          openai-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
+          openai-base-url: https://api.deepseek.com/v1
+          model: deepseek-chat
+          temperature: "0.2"
+          max-tokens: "600"
+```
+
+For provider-specific options, pass a JSON object:
+
+```yaml
+      - uses: highk/ci-triage-lite@v0
+        with:
+          github-token: ${{ github.token }}
+          openai-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          openai-base-url: https://openrouter.ai/api/v1
+          model: openai/gpt-5.4-mini
+          extra-body-json: '{"provider":{"sort":"throughput"}}'
 ```
 
 ## Example Output
@@ -104,6 +130,10 @@ A failed workflow was triaged from the most relevant log lines.
 | `openai-api-key` | no | | Optional OpenAI-compatible API key. |
 | `openai-base-url` | no | `https://api.openai.com/v1` | OpenAI-compatible API base URL. |
 | `model` | no | `gpt-5.4-mini` | Model used for optional AI summaries. |
+| `temperature` | no | | Optional chat completions temperature. Omitted when blank. |
+| `max-tokens` | no | | Optional `max_tokens` value for the AI summary. Omitted when blank. |
+| `reasoning-effort` | no | | Optional OpenAI-style `reasoning_effort` value. Omitted when blank. |
+| `extra-body-json` | no | | Optional JSON object merged into the chat completions request body for provider-specific settings. |
 | `max-log-lines` | no | `160` | Maximum relevant log lines to keep per failed job. |
 | `comment-mode` | no | `update` | One of `new`, `update`, `summary-only`. |
 | `redact-patterns` | no | | Newline-separated regular expressions to redact. |
@@ -122,6 +152,7 @@ Set `fail-on-error: true` if you prefer strict behavior.
 - Add project-specific `redact-patterns` for internal hostnames, customer identifiers, or secrets.
 - If `openai-api-key` is not provided, no AI provider is called.
 - If `openai-api-key` is provided, the extracted relevant log lines are sent to the configured OpenAI-compatible endpoint.
+- `extra-body-json` is inserted into the chat completions request. Do not put secrets in this field.
 - This repository does not include its own workflow files because GitHub Marketplace requires an action repository to avoid workflow files.
 
 ## Local Development

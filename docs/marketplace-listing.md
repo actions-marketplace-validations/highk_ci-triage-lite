@@ -37,6 +37,7 @@ Key properties:
 - common token/secret redaction
 - fail-soft by default
 - optional OpenAI-compatible summary
+- configurable model, base URL, temperature, token limit, reasoning effort, and provider-specific JSON body options
 
 ## Recommended Usage
 
@@ -45,6 +46,17 @@ Key properties:
   with:
     github-token: ${{ github.token }}
     comment-mode: update
+```
+
+OpenAI-compatible provider example:
+
+```yaml
+- uses: highk/ci-triage-lite@v0
+  with:
+    github-token: ${{ github.token }}
+    openai-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
+    openai-base-url: https://api.deepseek.com/v1
+    model: deepseek-chat
 ```
 
 ## Security Note
