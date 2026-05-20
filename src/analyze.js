@@ -2,6 +2,9 @@ const DEFAULT_MAX_LINES = 160;
 
 const RULES = [
   {
+    id: "javascript-package-export",
+    group: "javascript",
+    tags: ["node", "package-exports", "module-resolution"],
     type: "package-export-error",
     severity: "high",
     requiredPatterns: [
@@ -17,31 +20,94 @@ const RULES = [
     next: "Check the import path, package exports, and package version compatibility."
   },
   {
+    id: "pnpm-ignored-builds",
+    group: "javascript",
+    tags: ["pnpm", "install-policy"],
     type: "dependency-install-policy",
     severity: "high",
     patterns: [
       /ERR_PNPM_IGNORED_BUILDS/i,
-      /pnpm approve-builds/i,
+      /pnpm approve-builds/i
+    ],
+    context: "pnpm ignored dependency build scripts",
+    cause: "pnpm blocked dependency build scripts because they were not approved for CI.",
+    next: "Run `pnpm approve-builds` for the flagged packages, commit the resulting pnpm policy metadata, and rerun the frozen CI install."
+  },
+  {
+    id: "pnpm-frozen-lockfile-config-mismatch",
+    group: "javascript",
+    tags: ["pnpm", "lockfile", "install-policy"],
+    type: "dependency-install-policy",
+    severity: "high",
+    patterns: [
       /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH/i,
       /Cannot proceed with the frozen installation/i,
-      /settings\.[A-Za-z0-9_-]+.*doesn't match the value found in the lockfile/i,
+      /settings\.[A-Za-z0-9_-]+.*doesn't match the value found in the lockfile/i
+    ],
+    context: "pnpm frozen lockfile configuration mismatch",
+    cause: "pnpm frozen install failed because lockfile metadata differs from CI package-manager settings.",
+    next: "Run `pnpm install --no-frozen-lockfile` with the same pnpm version used in CI, commit the updated lockfile, and verify `.npmrc` or package-manager settings are aligned."
+  },
+  {
+    id: "yarn-immutable-install",
+    group: "javascript",
+    tags: ["yarn", "lockfile", "install-policy"],
+    type: "dependency-install-policy",
+    severity: "high",
+    patterns: [
       /YN0028:/i,
       /lockfile would have been modified by this install/i,
       /immutable install/i
     ],
-    cause: "The package manager blocked install because CI policy or lockfile metadata did not match the repository state.",
-    next: "Re-run the install with the same package-manager version, update the lockfile or package-manager policy metadata, and commit the resulting config changes."
+    cause: "Yarn immutable install failed because the lockfile would change in CI.",
+    next: "Run Yarn locally with the same version used in CI, commit the updated lockfile, and rerun the immutable install."
   },
   {
+    id: "npm-install-failure",
+    group: "javascript",
+    tags: ["npm", "install"],
     type: "dependency-install",
     severity: "high",
     patterns: [
       /npm ERR!/i,
       /npm error/i,
-      /ERR_PNPM_/i,
-      /yarn install.*failed/i,
       /Could not resolve dependency/i,
-      /No matching version found/i,
+      /No matching version found/i
+    ],
+    cause: "npm package installation or dependency resolution failed.",
+    next: "Re-run the npm command locally, inspect the lockfile diff, and verify registry/auth configuration."
+  },
+  {
+    id: "pnpm-install-failure",
+    group: "javascript",
+    tags: ["pnpm", "install"],
+    type: "dependency-install",
+    severity: "high",
+    patterns: [
+      /ERR_PNPM_/i
+    ],
+    cause: "pnpm package installation or dependency resolution failed.",
+    next: "Re-run the pnpm command locally with the same pnpm version used in CI, inspect the lockfile diff, and verify registry/auth configuration."
+  },
+  {
+    id: "yarn-install-failure",
+    group: "javascript",
+    tags: ["yarn", "install"],
+    type: "dependency-install",
+    severity: "high",
+    patterns: [
+      /yarn install.*failed/i
+    ],
+    cause: "Yarn package installation or dependency resolution failed.",
+    next: "Re-run the Yarn command locally with the same Yarn version used in CI, inspect the lockfile diff, and verify registry/auth configuration."
+  },
+  {
+    id: "language-dependency-resolution",
+    group: "dependency",
+    tags: ["bundler", "python", "php", "dependency-resolution"],
+    type: "dependency-install",
+    severity: "high",
+    patterns: [
       /version solving has failed/i,
       /because Gemfile depends on/i,
       /Bundler could not find compatible versions/i,
@@ -49,9 +115,12 @@ const RULES = [
       /ResolutionImpossible/i
     ],
     cause: "Package installation or dependency resolution failed.",
-    next: "Re-run the package-manager command locally, inspect the lockfile diff, and verify registry/auth configuration."
+    next: "Re-run the package-manager command locally, inspect dependency constraints and lockfile changes, and verify registry/auth configuration."
   },
   {
+    id: "dependency-policy-audit",
+    group: "dependency-policy",
+    tags: ["supply-chain", "cargo", "audit"],
     type: "dependency-policy-audit",
     severity: "high",
     minHits: 2,
@@ -68,6 +137,9 @@ const RULES = [
     next: "Review the dependency audit output, add or update the required audit/exception metadata, or change the dependency before rerunning CI."
   },
   {
+    id: "npm-audit-vulnerability",
+    group: "security",
+    tags: ["npm", "audit", "dependency-security"],
     type: "dependency-security-audit",
     severity: "high",
     minHits: 2,
@@ -81,6 +153,9 @@ const RULES = [
     next: "Review the advisory, update the affected dependency or lockfile with `npm audit fix` when appropriate, and rerun dependency and test checks."
   },
   {
+    id: "dependency-update-not-possible",
+    group: "dependency-policy",
+    tags: ["dependabot", "security-update", "dependency-resolution"],
     type: "dependency-update-not-possible",
     severity: "high",
     patterns: [
@@ -95,6 +170,9 @@ const RULES = [
     next: "Review the dependency constraints, lockfile, and transitive dependency path; update or replace the blocking package before rerunning the security update."
   },
   {
+    id: "generic-test-failure",
+    group: "core",
+    tags: ["test"],
     type: "test-failure",
     severity: "high",
     patterns: [
@@ -115,6 +193,9 @@ const RULES = [
     next: "Run the named failing test locally, inspect the assertion output, and confirm whether the product behavior or test expectation changed."
   },
   {
+    id: "playwright-test-failure",
+    group: "playwright",
+    tags: ["playwright", "browser-test"],
     type: "playwright-failure",
     severity: "high",
     patterns: [
@@ -133,6 +214,9 @@ const RULES = [
     next: "Open the trace/video if available, check selector stability, and reproduce with the same browser/project config."
   },
   {
+    id: "missing-secret-or-env",
+    group: "core",
+    tags: ["secret", "environment"],
     type: "missing-secret-or-env",
     severity: "high",
     patterns: [
@@ -151,6 +235,9 @@ const RULES = [
     next: "Check repository/environment secrets and confirm the workflow exposes the variable to the failing step."
   },
   {
+    id: "commit-message-lint",
+    group: "repo-policy",
+    tags: ["commitlint", "repository-policy"],
     type: "commit-message-lint",
     severity: "medium",
     patterns: [
@@ -163,6 +250,9 @@ const RULES = [
     next: "Rewrite the flagged commit subject or body to match the repository's conventional commit rules, then rerun the commit lint job."
   },
   {
+    id: "repository-policy-check",
+    group: "repo-policy",
+    tags: ["repository-policy"],
     type: "repository-policy-check",
     severity: "medium",
     patterns: [
@@ -188,6 +278,9 @@ const RULES = [
     next: "Update the PR metadata, title, changelog, documentation, or policy-specific file requested by the failing check, then rerun CI."
   },
   {
+    id: "missing-package-or-module",
+    group: "javascript",
+    tags: ["node", "module-resolution", "missing-package"],
     type: "missing-package-or-module",
     severity: "high",
     patterns: [
@@ -202,6 +295,9 @@ const RULES = [
     next: "Check that the package is declared in dependencies, installed in CI, and compatible with the job runtime."
   },
   {
+    id: "missing-command-or-tool",
+    group: "core",
+    tags: ["tooling", "path"],
     type: "missing-command-or-tool",
     severity: "high",
     patterns: [
@@ -215,6 +311,9 @@ const RULES = [
     next: "Install or set up the missing tool before the failing step, verify PATH changes, and pin the setup action or tool version when needed."
   },
   {
+    id: "module-resolution-error",
+    group: "javascript",
+    tags: ["bundler", "module-resolution"],
     type: "module-resolution-error",
     severity: "high",
     patterns: [
@@ -228,6 +327,9 @@ const RULES = [
     next: "Check that the imported package or file exists, is declared in dependencies, and matches the bundler's module resolution settings."
   },
   {
+    id: "toolchain-version-mismatch",
+    group: "core",
+    tags: ["toolchain", "version"],
     type: "toolchain-version-mismatch",
     severity: "high",
     patterns: [
@@ -242,6 +344,9 @@ const RULES = [
     next: "Align the CI setup version with the project metadata, lockfile, or tool config before rerunning the failing job."
   },
   {
+    id: "generated-files-outdated",
+    group: "repo-policy",
+    tags: ["generated-files", "repository-policy"],
     type: "generated-files-outdated",
     severity: "medium",
     minHits: 2,
@@ -255,6 +360,9 @@ const RULES = [
     next: "Run the generation command locally, review the generated diff, commit the updated generated files, and rerun CI."
   },
   {
+    id: "build-tool-failure",
+    group: "build-tools",
+    tags: ["maven", "gradle", "dotnet", "build"],
     type: "build-tool-failure",
     severity: "high",
     patterns: [
@@ -270,6 +378,9 @@ const RULES = [
     next: "Run the same build command locally, inspect the first build-tool diagnostic, and fix the project configuration, missing file, or failing build task."
   },
   {
+    id: "code-scanning-failure",
+    group: "security",
+    tags: ["codeql", "code-scanning"],
     type: "code-scanning-failure",
     severity: "medium",
     patterns: [
@@ -282,6 +393,9 @@ const RULES = [
     next: "Inspect the CodeQL or scanner diagnostic output, fix the analysis configuration or extractor failure, and rerun the code scanning job."
   },
   {
+    id: "artifact-upload-missing-files",
+    group: "core",
+    tags: ["artifact", "upload"],
     type: "artifact-upload-missing-files",
     severity: "medium",
     patterns: [
@@ -294,6 +408,9 @@ const RULES = [
     next: "Check whether the earlier build/test step produced the expected files and update the artifact path or generation step before rerunning CI."
   },
   {
+    id: "workflow-gate-failure",
+    group: "core",
+    tags: ["workflow", "gate"],
     type: "workflow-gate-failure",
     severity: "medium",
     patterns: [
@@ -304,6 +421,9 @@ const RULES = [
     next: "Open the upstream failed job named by the gate before changing code."
   },
   {
+    id: "iac-validation",
+    group: "iac",
+    tags: ["terraform", "opentofu", "tflint"],
     type: "iac-validation",
     severity: "medium",
     patterns: [
@@ -318,6 +438,9 @@ const RULES = [
     next: "Run the same Terraform/OpenTofu lint, fmt, or validation command locally, review the reported file or diff, and commit the corrected IaC changes."
   },
   {
+    id: "docker-build",
+    group: "docker",
+    tags: ["docker", "build"],
     type: "docker-build",
     severity: "medium",
     patterns: [
@@ -331,6 +454,9 @@ const RULES = [
     next: "Check Dockerfile paths, build context, base image availability, and the exact failing layer."
   },
   {
+    id: "security-scan-failure",
+    group: "security",
+    tags: ["trivy", "grype", "snyk", "vulnerability"],
     type: "security-scan-failure",
     severity: "high",
     minHits: 2,
@@ -356,6 +482,9 @@ const RULES = [
     next: "Review the scanner report, update or suppress affected packages/images according to repository policy, and rerun the scan."
   },
   {
+    id: "lint-or-typecheck",
+    group: "core",
+    tags: ["lint", "typecheck"],
     type: "lint-or-typecheck",
     severity: "medium",
     patterns: [
@@ -376,6 +505,9 @@ const RULES = [
     next: "Run the same lint/typecheck command locally and fix the first reported diagnostic before re-running CI."
   },
   {
+    id: "network-or-registry",
+    group: "core",
+    tags: ["network", "registry"],
     type: "network-or-registry",
     severity: "medium",
     patterns: [
@@ -486,6 +618,32 @@ const TYPE_PRIORITY = new Map([
   ["test-failure", 10]
 ]);
 
+function toSelectionSet(values = []) {
+  return new Set(values.map((value) => String(value).trim()).filter(Boolean));
+}
+
+function normalizeRuleOptions(options = {}) {
+  return {
+    enabledGroups: toSelectionSet(options.enabledGroups),
+    disabledGroups: toSelectionSet(options.disabledGroups),
+    enabledRules: toSelectionSet(options.enabledRules),
+    disabledRules: toSelectionSet(options.disabledRules)
+  };
+}
+
+function ruleIdentityMatches(selection, rule) {
+  return selection.has(rule.id) || selection.has(rule.type);
+}
+
+function isRuleEnabled(rule, options) {
+  if (rule.source === "custom") return true;
+  if (ruleIdentityMatches(options.disabledRules, rule)) return false;
+  if (ruleIdentityMatches(options.enabledRules, rule)) return true;
+  if (options.disabledGroups.has(rule.group)) return false;
+  if (options.enabledGroups.size > 0) return options.enabledGroups.has(rule.group);
+  return true;
+}
+
 export function normalizeLogLine(line) {
   return line
     .replace(ANSI_PATTERN, "")
@@ -575,11 +733,13 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
   return relevant;
 }
 
-export function classifyFailure(lines, customRules = []) {
+export function classifyFailure(lines, customRules = [], ruleOptions = {}) {
   const text = lines.join("\n");
   const matches = [];
+  const options = normalizeRuleOptions(ruleOptions);
 
   for (const rule of [...customRules, ...RULES]) {
+    if (!isRuleEnabled(rule, options)) continue;
     const hasRequiredEvidence = !rule.requiredPatterns || rule.requiredPatterns.some((pattern) => pattern.test(text));
     if (!hasRequiredEvidence) continue;
     if (rule.excludePatterns?.some((pattern) => pattern.test(text)) && !rule.requiredPatterns) continue;
@@ -942,10 +1102,17 @@ function prioritizeEvidenceLines(lines, classification) {
   return [...primary, ...secondary];
 }
 
-export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [], customRules = [] }) {
+export function analyzeJobLog({
+  jobName,
+  logText,
+  maxLines = DEFAULT_MAX_LINES,
+  redactPatterns = [],
+  customRules = [],
+  ruleOptions = {}
+}) {
   const redacted = redactText(logText, redactPatterns);
   const extractedLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
-  const classification = classifyFailure(extractedLines, customRules);
+  const classification = classifyFailure(extractedLines, customRules, ruleOptions);
   const relevantLines = prioritizeEvidenceLines(extractedLines, classification);
 
   return {

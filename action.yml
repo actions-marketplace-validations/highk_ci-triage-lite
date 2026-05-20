@@ -43,6 +43,18 @@ inputs:
   redact-patterns:
     description: Newline-separated regular expressions to redact from logs before analysis.
     required: false
+  enabled-rule-groups:
+    description: Comma-separated built-in rule groups to enable. Leave blank to enable all groups.
+    required: false
+  disabled-rule-groups:
+    description: Comma-separated built-in rule groups to disable.
+    required: false
+  enabled-rules:
+    description: Comma-separated built-in rule ids or types to enable even when their group is disabled.
+    required: false
+  disabled-rules:
+    description: Comma-separated built-in rule ids or types to disable even when their group is enabled.
+    required: false
   fail-on-error:
     description: Fail this action when CI Triage Lite cannot complete its own analysis.
     required: false

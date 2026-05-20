@@ -263,6 +263,55 @@ test("classifies security scanner findings", () => {
   assert.match(result.relevantLines.join("\n"), /BUILD FAILED: Found 12 HIGH/);
 });
 
+test("can disable a built-in rule group", () => {
+  const result = analyzeJobLog({
+    jobName: "grype",
+    logText: fixture("security-scan-high.log"),
+    ruleOptions: {
+      disabledGroups: ["security"]
+    }
+  });
+
+  assert.equal(result.type, "unknown");
+});
+
+test("can enable a specific rule when its group is disabled", () => {
+  const result = analyzeJobLog({
+    jobName: "grype",
+    logText: fixture("security-scan-high.log"),
+    ruleOptions: {
+      disabledGroups: ["security"],
+      enabledRules: ["security-scan-failure"]
+    }
+  });
+
+  assert.equal(result.type, "security-scan-failure");
+});
+
+test("can disable a specific built-in rule by id", () => {
+  const result = analyzeJobLog({
+    jobName: "upload-artifact",
+    logText: fixture("artifact-upload-missing.log"),
+    ruleOptions: {
+      disabledRules: ["artifact-upload-missing-files"]
+    }
+  });
+
+  assert.equal(result.type, "unknown");
+});
+
+test("can restrict built-in matching to selected rule groups", () => {
+  const result = analyzeJobLog({
+    jobName: "test",
+    logText: fixture("package-export-error.log"),
+    ruleOptions: {
+      enabledGroups: ["core"]
+    }
+  });
+
+  assert.equal(result.type, "unknown");
+});
+
 test("classifies security findings even when another scan target is clean", () => {
   const result = analyzeJobLog({
     jobName: "trivy",
