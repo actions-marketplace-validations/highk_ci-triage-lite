@@ -32,6 +32,21 @@ test("classifies npm dependency resolution failures", () => {
   assert.match(result.cause, /dependency/i);
 });
 
+test("classifies npm audit security failures", () => {
+  const result = analyzeJobLog({
+    jobName: "test",
+    logText: fixture("npm-audit.log")
+  });
+
+  assert.equal(result.type, "dependency-security-audit");
+  assert.equal(result.severity, "high");
+  assert.equal(result.confidence, "high");
+  assert.match(result.cause, /security audit/i);
+  assert.match(result.next, /npm audit fix/);
+  assert.match(result.relevantLines.join("\n"), /GHSA-58qx-3vcg-4xpx/);
+  assert.match(result.relevantLines.join("\n"), /1 moderate severity vulnerability/);
+});
+
 test("classifies Tailwind v4 nesting export failures", () => {
   const result = analyzeJobLog({
     jobName: "test / node 22",

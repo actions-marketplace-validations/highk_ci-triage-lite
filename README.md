@@ -30,6 +30,7 @@ Dogfood examples:
 - Removes recurring runner/setup noise from the report
 - Classifies common failures:
   - dependency install failures
+  - dependency security audit failures
   - test failures
   - Playwright failures
   - missing environment variables/secrets

@@ -1,0 +1,12 @@
+2026-05-20T15:42:09.9658663Z ##[group]Run npm audit
+2026-05-20T15:42:09.9658964Z npm audit
+2026-05-20T15:42:10.4269535Z # npm audit report
+2026-05-20T15:42:10.4270482Z ws  8.0.0 - 8.20.0
+2026-05-20T15:42:10.4270872Z Severity: moderate
+2026-05-20T15:42:10.4271766Z ws: Uninitialized memory disclosure - https://github.com/advisories/GHSA-58qx-3vcg-4xpx
+2026-05-20T15:42:10.4272669Z fix available via `npm audit fix`
+2026-05-20T15:42:10.4273123Z node_modules/ws
+2026-05-20T15:42:10.4273608Z 1 moderate severity vulnerability
+2026-05-20T15:42:10.4274183Z To address all issues, run:
+2026-05-20T15:42:10.4274621Z   npm audit fix
+2026-05-20T15:42:10.4372487Z ##[error]Process completed with exit code 1.

@@ -26,6 +26,19 @@ const RULES = [
     next: "Re-run the package-manager command locally, inspect the lockfile diff, and verify registry/auth configuration."
   },
   {
+    type: "dependency-security-audit",
+    severity: "high",
+    patterns: [
+      /# npm audit report/i,
+      /Severity:\s+(low|moderate|high|critical)/i,
+      /https:\/\/github\.com\/advisories\/GHSA-/i,
+      /\d+\s+(low|moderate|high|critical)\s+severity vulnerabilit/i,
+      /npm audit fix/i
+    ],
+    cause: "A dependency security audit found one or more vulnerable packages.",
+    next: "Review the advisory, update the affected dependency or lockfile with `npm audit fix` when appropriate, and rerun dependency and test checks."
+  },
+  {
     type: "test-failure",
     severity: "high",
     patterns: [
@@ -151,6 +164,13 @@ const NOISE = [
   /^Extracting \.\.\.$/,
   /^\[command\]\/usr\/bin\/tar\b/,
   /^Adding to the cache \.\.\.$/,
+  /^Found in cache @ /,
+  /^\(Use `node --trace-deprecation \.\.\.` to show where the warning was created\)/,
+  /^\(node:\d+\) \[DEP\d+\] DeprecationWarning:/,
+  /^node: v\d+/,
+  /^npm: \d+/,
+  /^yarn: \d+/,
+  /^run `npm fund` for details$/,
   /Download action repository/i,
   /Post job cleanup/i
 ];
@@ -195,6 +215,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     let score = 0;
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
     if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
+    if (/# npm audit report|Severity:\s+(low|moderate|high|critical)|github\.com\/advisories\/GHSA-|severity vulnerabilit|npm audit fix/i.test(line)) score += 5;
     if (/Cannot find module|Cannot find package|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Require stack:/i.test(line)) score += 5;
     if (/warning|deprecated/i.test(line)) score += 1;
     if (NOISE.some((pattern) => pattern.test(line.trim()))) score -= 4;
