@@ -87,6 +87,24 @@ test("classifies missing module failures before broad Docker ENOENT matches", ()
   assert.match(result.relevantLines.join("\n"), /Cannot find module 'left-pad'/);
 });
 
+test("trims known CLI and dependency-warning noise around missing module failures", () => {
+  const result = analyzeJobLog({
+    jobName: "test / node 20",
+    logText: fixture("missing-module-with-cli-noise.log")
+  });
+  const relevant = result.relevantLines.join("\n");
+
+  assert.equal(result.type, "missing-package-or-module");
+  assert.match(relevant, /Cannot find module 'missing-test-package'/);
+  assert.match(relevant, /MODULE_NOT_FOUND/);
+  assert.doesNotMatch(relevant, /Browserslist/);
+  assert.doesNotMatch(relevant, /update-browserslist-db/);
+  assert.doesNotMatch(relevant, /CommonJS Node\.js API is deprecated/);
+  assert.doesNotMatch(relevant, /Usage: tailwind-g-watch/);
+  assert.doesNotMatch(relevant, /Show help : tailwind-g-watch/);
+  assert.doesNotMatch(relevant, /Default Config/);
+});
+
 test("adds Tailwind v4 context to missing PostCSS adapter failures", () => {
   const result = analyzeJobLog({
     jobName: "test / node 18",

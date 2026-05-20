@@ -139,6 +139,14 @@ const NOISE = [
   /^If you want to create a new branch/,
   /^Or undo this operation with:/,
   /^Turn off this advice by setting/,
+  /^npx update-browserslist-db@latest$/,
+  /^Why you should do it regularly:/,
+  /^Browserslist: caniuse-lite is outdated/i,
+  /^The CommonJS Node\.js API is deprecated/i,
+  /^See https:\/\/stylelint\.io\/migration-guide\/to-16/i,
+  /^Usage: tailwind-g-watch\b/,
+  /^Show help : tailwind-g-watch -h$/,
+  /^Default Config : .*\/tailwind\.config\.js$/,
   /Download action repository/i,
   /Post job cleanup/i
 ];
@@ -179,6 +187,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     let score = 0;
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
     if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
+    if (/Cannot find module|Cannot find package|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Require stack:/i.test(line)) score += 5;
     if (/warning|deprecated/i.test(line)) score += 1;
     if (NOISE.some((pattern) => pattern.test(line.trim()))) score -= 4;
 
