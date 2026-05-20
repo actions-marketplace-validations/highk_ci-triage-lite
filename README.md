@@ -1,19 +1,25 @@
 # CI Triage Lite
 
-CI Triage Lite is a local-first GitHub Action that turns failed GitHub Actions logs into a compact, actionable failure report.
+CI Triage Lite is a deterministic-first GitHub Action that turns failed GitHub Actions logs into compact, actionable PR comments.
 
-It is designed for teams that do not want to dig through long CI logs just to answer:
+It is designed for teams that want a lightweight first pass before digging through long CI logs:
 
 - What failed?
 - What probably caused it?
 - Which log lines matter?
 - What should I try next?
 
+The core analysis runs inside GitHub Actions and does not require an AI API key. Optional OpenAI-compatible summaries can be enabled later, but the Action is useful without sending logs to an external AI provider.
+
 ## Status
 
-Developer preview. The current version supports deterministic failure classification and optional OpenAI-compatible summaries. It has been dogfooded on a real GitHub Actions pull request.
+Developer preview. The current version supports deterministic failure classification, matrix dedupe, repository-specific custom rules, and optional OpenAI-compatible summaries.
 
-Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500102851
+Dogfood examples:
+
+- Missing module classification: https://github.com/highk/tailwind-g-watch/pull/16#issuecomment-4501445898
+- Custom rule override from `.ci-triage-lite.yml`: https://github.com/highk/tailwind-g-watch/pull/17#issuecomment-4501571335
+- Tailwind CSS v4 support work driven by CI dogfooding: https://github.com/highk/tailwind-g-watch/pull/14
 
 ## What It Does
 
@@ -21,6 +27,7 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
 - Fetches failed job logs through the GitHub API
 - Redacts common token/secret patterns
 - Extracts relevant error lines
+- Removes recurring runner/setup noise from the report
 - Classifies common failures:
   - dependency install failures
   - test failures
@@ -31,15 +38,31 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
   - lint/typecheck failures
   - package export errors
   - network/registry failures
+- Applies repository-specific custom rules before built-in rules
+- Deduplicates repeated matrix failures
 - Writes a GitHub step summary
 - Optionally posts or updates a pull request comment
 - Optionally adds an AI-assisted summary using an OpenAI-compatible API
 
 Package and export errors can include contextual hints when the log is specific enough, for example a likely Tailwind CSS v4 migration issue or missing Tailwind v4 PostCSS adapter.
 
+## Why Deterministic First
+
+Most CI failures do not need a broad AI review. They need the right lines pulled out of a long log, a stable failure class, and a next action that does not change from run to run.
+
+CI Triage Lite starts with deterministic rules because they are:
+
+- predictable across repeated runs
+- cheap to run on every failed PR
+- safe to use without external AI calls
+- easy to tune with repository-specific rules
+- useful even when a provider API key is unavailable
+
+AI summaries are optional. Use them when natural-language synthesis is worth the extra cost and data flow. Leave them off when deterministic triage is enough.
+
 ## Custom Rules
 
-Add `.ci-triage-lite.yml` at the repository root to classify project-specific failures before the built-in rules run.
+Add `.ci-triage-lite.yml` at the repository root to classify project-specific failures before the built-in rules run. This is useful when your team has recurring failures with known causes, internal service names, or project-specific recovery steps.
 
 ```yaml
 rules:
@@ -51,7 +74,19 @@ rules:
     severity: high
 ```
 
-For the initial custom-rule support, CI Triage Lite reads a small YAML subset rather than full YAML syntax. Each rule uses one regex-style `match` string. `match`, `type`, `cause`, and `next` are required. `context` and `severity` are optional, and `severity` defaults to `medium`.
+Another example for a known project bootstrap failure:
+
+```yaml
+rules:
+  - match: "Cannot find module 'internal-test-harness'"
+    type: internal-test-harness-missing
+    cause: "The internal test harness package was not installed in CI."
+    next: "Check the private registry token and rerun npm ci."
+    context: "Private npm registry"
+    severity: high
+```
+
+For the initial custom-rule support, CI Triage Lite reads a small YAML subset rather than full YAML syntax. Each rule uses one regex-style `match` string. `match`, `type`, `cause`, and `next` are required. `context` and `severity` are optional, and `severity` defaults to `medium`. Custom rules win over built-in rules.
 
 ## Usage
 
@@ -88,7 +123,9 @@ jobs:
           comment-mode: update
 ```
 
-For AI-assisted summaries:
+### Optional AI Summaries
+
+Deterministic triage is the default. If you want an additional natural-language summary, provide an OpenAI-compatible API key:
 
 ```yaml
       - uses: highk/ci-triage-lite@v0
@@ -99,7 +136,7 @@ For AI-assisted summaries:
           reasoning-effort: low
 ```
 
-For OpenAI-compatible providers:
+OpenAI-compatible providers are supported:
 
 ```yaml
       - uses: highk/ci-triage-lite@v0
@@ -126,7 +163,7 @@ For provider-specific options, pass a JSON object:
 
 ## Example Output
 
-For a Playwright timeout, CI Triage Lite posts a PR comment like:
+For a Playwright timeout, CI Triage Lite posts a deterministic PR comment like:
 
 ```md
 ## CI Triage Lite
@@ -141,6 +178,8 @@ A failed workflow was triaged from the most relevant log lines.
 - **Likely cause:** A Playwright browser test failed or timed out.
 - **Next action:** Reproduce with `npx playwright test tests/home.spec.ts:12 --trace=on`, then inspect the trace and selector state.
 ```
+
+For a custom rule, the output includes your repository-specific type, context, cause, and next action before falling back to built-in classifications.
 
 ## Inputs
 
@@ -195,6 +234,8 @@ The open-source Action should remain useful on its own. The paid product path is
 - team rules
 - repeated-failure GitHub issues
 - optional managed fix PRs
+
+Before a hosted product, the practical validation path is a fixed-price CI failure audit/setup service. See [docs/service-offer.md](docs/service-offer.md).
 
 ## License
 
