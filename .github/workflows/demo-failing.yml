@@ -1,7 +1,6 @@
 name: Demo failing workflow
 
 on:
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -29,4 +28,4 @@ jobs:
       - uses: ./
         with:
           github-token: ${{ github.token }}
-          comment-mode: update
+          comment-mode: summary-only
