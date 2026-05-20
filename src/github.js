@@ -55,10 +55,7 @@ export async function listFailedJobs({ token, owner, repo, runId }) {
 }
 
 export async function fetchJobLog({ token, owner, repo, jobId }) {
-  return githubFetch(`/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`, {
-    token,
-    accept: "text/plain"
-  });
+  return githubFetch(`/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`, { token });
 }
 
 export async function upsertPrComment({ token, owner, repo, issueNumber, body, mode }) {
