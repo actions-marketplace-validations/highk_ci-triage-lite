@@ -1,0 +1,11 @@
+Run npm ci
+added 2620 packages, and audited 2621 packages in 53s
+27 vulnerabilities (6 low, 10 moderate, 8 high, 3 critical)
+To address issues that do not require attention, run:
+  npm audit fix
+To address all issues possible (including breaking changes), run:
+  npm audit fix --force
+Run Azure/login@v2
+Running Azure CLI Login.
+##[error]Failed to fetch federated token from GitHub. Please make sure to give write permissions to id-token in the workflow.
+##[error]Login failed with Error: Error message: Cannot read properties of undefined (reading 'message'). Double check if the 'auth-type' is correct.

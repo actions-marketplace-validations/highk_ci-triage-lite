@@ -1,0 +1,7 @@
+Run pnpm exec playwright test tests/visual.spec.ts tests/smoke.spec.ts --project=chromium --update-snapshots
+Error: Playwright Test did not expect test.describe() to be called here.
+Most common reasons include:
+- You are calling test.describe() in a configuration file.
+- You are importing a file that calls test.describe() from the configuration file.
+Error: No tests found.
+ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL Command failed with exit code 1: playwright test tests/visual.spec.ts tests/smoke.spec.ts --project=chromium --update-snapshots

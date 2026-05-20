@@ -22,6 +22,18 @@ test("classifies Playwright timeout failures", () => {
   assert.match(result.next, /npx playwright test tests\/home\.spec\.ts:12 --trace=on/);
 });
 
+test("classifies Playwright runner configuration failures", () => {
+  const result = analyzeJobLog({
+    jobName: "visual-tests",
+    logText: fixture("playwright-runner-config.log")
+  });
+
+  assert.equal(result.type, "playwright-failure");
+  assert.equal(result.confidence, "high");
+  assert.match(result.relevantLines[0], /Playwright Test did not expect/);
+  assert.match(result.next, /trace|browser|project config/i);
+});
+
 test("classifies npm dependency resolution failures", () => {
   const result = analyzeJobLog({
     jobName: "install",
@@ -47,6 +59,19 @@ test("classifies npm audit security failures", () => {
   assert.match(result.relevantLines.join("\n"), /1 moderate severity vulnerability/);
 });
 
+test("does not classify npm install audit advice as the primary failure", () => {
+  const result = analyzeJobLog({
+    jobName: "e2e",
+    logText: fixture("oidc-with-audit-advice.log")
+  });
+
+  assert.equal(result.type, "missing-secret-or-env");
+  assert.equal(result.context, "GitHub OIDC id-token permission missing");
+  assert.match(result.next, /id-token: write/);
+  assert.match(result.relevantLines.join("\n"), /npm audit fix/);
+  assert.match(result.relevantLines.join("\n"), /Failed to fetch federated token/);
+});
+
 test("classifies dependency updates that cannot reach a fixed version", () => {
   const result = analyzeJobLog({
     jobName: "Dependabot",
@@ -63,6 +88,32 @@ test("classifies dependency updates that cannot reach a fixed version", () => {
   assert.match(result.relevantLines.join("\n"), /lowest-non-vulnerable-version/);
 });
 
+test("classifies pnpm ignored build-script policy failures", () => {
+  const result = analyzeJobLog({
+    jobName: "build",
+    logText: fixture("pnpm-ignored-builds.log")
+  });
+
+  assert.equal(result.type, "dependency-install-policy");
+  assert.equal(result.context, "pnpm ignored dependency build scripts");
+  assert.equal(result.confidence, "medium");
+  assert.match(result.next, /pnpm approve-builds/);
+  assert.match(result.relevantLines.join("\n"), /ERR_PNPM_IGNORED_BUILDS/);
+});
+
+test("classifies pnpm frozen lockfile config mismatches", () => {
+  const result = analyzeJobLog({
+    jobName: "ci",
+    logText: fixture("pnpm-lockfile-config-mismatch.log")
+  });
+
+  assert.equal(result.type, "dependency-install-policy");
+  assert.equal(result.context, "pnpm frozen lockfile configuration mismatch");
+  assert.equal(result.confidence, "high");
+  assert.match(result.next, /pnpm install --no-frozen-lockfile/);
+  assert.match(result.relevantLines.join("\n"), /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH/);
+});
+
 test("classifies Tailwind v4 nesting export failures", () => {
   const result = analyzeJobLog({
     jobName: "test / node 22",
@@ -76,6 +127,21 @@ test("classifies Tailwind v4 nesting export failures", () => {
   assert.match(result.cause, /does not export/);
   assert.match(result.next, /@tailwindcss\/postcss/);
   assert.match(result.relevantLines.join("\n"), /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+});
+
+test("classifies commitlint failures and ignores fetched branch noise", () => {
+  const result = analyzeJobLog({
+    jobName: "lint-commits",
+    logText: fixture("commitlint-subject-case.log")
+  });
+  const relevant = result.relevantLines.join("\n");
+
+  assert.equal(result.type, "commit-message-lint");
+  assert.equal(result.severity, "medium");
+  assert.equal(result.confidence, "high");
+  assert.match(result.next, /conventional commit/);
+  assert.match(relevant, /subject must not be sentence-case/);
+  assert.doesNotMatch(relevant, /\[new branch\]/);
 });
 
 test("classifies generic package export failures without library context", () => {

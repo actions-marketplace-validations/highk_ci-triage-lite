@@ -36,12 +36,14 @@ Dogfood examples:
 - Removes recurring runner/setup noise from the report
 - Classifies common failures, with strongest built-in coverage for Node.js/TypeScript/Playwright projects:
   - Node.js dependency install failures
+  - package-manager policy failures such as pnpm approve-builds and frozen-lockfile config mismatches
   - npm security audit failures
   - dependency updates that cannot reach a fixed non-vulnerable version
   - package export errors
   - missing Node.js packages/modules
   - Playwright failures
   - TypeScript/ESLint/Prettier-style lint/typecheck failures
+  - commit message lint failures
   - generic test failures
   - missing environment variables/secrets
   - Docker build failures

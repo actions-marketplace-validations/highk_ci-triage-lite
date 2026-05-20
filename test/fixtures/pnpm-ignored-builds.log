@@ -1,0 +1,6 @@
+Run pnpm install --frozen-lockfile
+Scope: all 1 workspace project
++ typescript-eslint 8.59.2
+[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: esbuild@0.27.2, sharp@0.34.5
+Run "pnpm approve-builds" to pick which dependencies should be allowed to run scripts.
+##[error]Process completed with exit code 1.

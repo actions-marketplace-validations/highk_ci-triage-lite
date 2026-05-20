@@ -13,6 +13,22 @@ const RULES = [
     next: "Check the import path, package exports, and package version compatibility."
   },
   {
+    type: "dependency-install-policy",
+    severity: "high",
+    patterns: [
+      /ERR_PNPM_IGNORED_BUILDS/i,
+      /pnpm approve-builds/i,
+      /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH/i,
+      /Cannot proceed with the frozen installation/i,
+      /settings\.[A-Za-z0-9_-]+.*doesn't match the value found in the lockfile/i,
+      /YN0028:/i,
+      /lockfile would have been modified by this install/i,
+      /immutable install/i
+    ],
+    cause: "The package manager blocked install because CI policy or lockfile metadata did not match the repository state.",
+    next: "Re-run the install with the same package-manager version, update the lockfile or package-manager policy metadata, and commit the resulting config changes."
+  },
+  {
     type: "dependency-install",
     severity: "high",
     patterns: [
@@ -28,6 +44,7 @@ const RULES = [
   {
     type: "dependency-security-audit",
     severity: "high",
+    minHits: 2,
     patterns: [
       /# npm audit report/i,
       /Severity:\s+(low|moderate|high|critical)/i,
@@ -72,6 +89,8 @@ const RULES = [
     severity: "high",
     patterns: [
       /@playwright\/test/i,
+      /Playwright Test did not expect test\.describe\(\) to be called here/i,
+      /No tests found/i,
       /TimeoutError:.*locator/i,
       /expect\(.*\)\.toBeVisible/i,
       /browserType\.launch/i,
@@ -87,10 +106,25 @@ const RULES = [
       /Missing required.*(env|secret|environment)/i,
       /process\.env\.[A-Z0-9_]+.*undefined/i,
       /The.*secret.*was not found/i,
-      /Environment variable .* is required/i
+      /Environment variable .* is required/i,
+      /Failed to fetch federated token from GitHub/i,
+      /write permissions to id-token/i,
+      /auth-type.*correct/i
     ],
     cause: "A required secret or environment variable appears to be missing.",
     next: "Check repository/environment secrets and confirm the workflow exposes the variable to the failing step."
+  },
+  {
+    type: "commit-message-lint",
+    severity: "medium",
+    patterns: [
+      /commitlint/i,
+      /subject must not be .* \[subject-case\]/i,
+      /found \d+ problems?, \d+ warnings?/i,
+      /conventional-changelog\/commitlint/i
+    ],
+    cause: "One or more commit messages do not satisfy the repository's commitlint rules.",
+    next: "Rewrite the flagged commit subject or body to match the repository's conventional commit rules, then rerun the commit lint job."
   },
   {
     type: "missing-package-or-module",
@@ -160,6 +194,7 @@ const NOISE = [
   /^git version /,
   /^Initialized empty Git repository/,
   /^From https:\/\/github.com\//,
+  /^\s*\* \[new (?:branch|tag|ref)\]\s+/,
   /^HEAD is now at /,
   /^Note: switching to /,
   /^You are in 'detached HEAD' state/,
@@ -250,6 +285,9 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     let score = 0;
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
     if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
+    if (/Failed to fetch federated token from GitHub|write permissions to id-token|auth-type.*correct/i.test(line)) score += 6;
+    if (/ERR_PNPM_IGNORED_BUILDS|pnpm approve-builds|ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|Cannot proceed with the frozen installation|settings\.[A-Za-z0-9_-]+.*doesn't match/i.test(line)) score += 6;
+    if (/commitlint|subject must not be .* \[subject-case\]|found \d+ problems?, \d+ warnings?|conventional-changelog\/commitlint/i.test(line)) score += 6;
     if (/# npm audit report|Severity:\s+(low|moderate|high|critical)|github\.com\/advisories\/GHSA-|severity vulnerabilit|npm audit fix/i.test(line)) score += 5;
     if (/security_update_not_possible|update_not_possible|latest possible version|earliest fixed version|latest-resolvable-version|lowest-non-vulnerable-version|Error running package manager command/i.test(line)) score += 5;
     if (/Cannot find module|Cannot find package|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Require stack:/i.test(line)) score += 5;
@@ -288,7 +326,7 @@ export function classifyFailure(lines, customRules = []) {
 
   for (const rule of [...customRules, ...RULES]) {
     const hitCount = rule.patterns.filter((pattern) => pattern.test(text)).length;
-    if (hitCount > 0) {
+    if (hitCount >= (rule.minHits || 1)) {
       matches.push({ ...rule, hitCount });
     }
   }
@@ -323,6 +361,39 @@ export function classifyFailure(lines, customRules = []) {
 }
 
 function applyContextHints(classification, text) {
+  if (
+    classification.type === "dependency-install-policy"
+    && /ERR_PNPM_IGNORED_BUILDS/i.test(text)
+  ) {
+    return {
+      ...classification,
+      context: "pnpm ignored dependency build scripts",
+      next: "Run `pnpm approve-builds` for the flagged packages, commit the resulting pnpm policy metadata, and rerun the frozen CI install."
+    };
+  }
+
+  if (
+    classification.type === "dependency-install-policy"
+    && /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|settings\.[A-Za-z0-9_-]+.*doesn't match the value found in the lockfile/i.test(text)
+  ) {
+    return {
+      ...classification,
+      context: "pnpm frozen lockfile configuration mismatch",
+      next: "Run `pnpm install --no-frozen-lockfile` with the same pnpm version used in CI, commit the updated lockfile, and verify `.npmrc` or package-manager settings are aligned."
+    };
+  }
+
+  if (
+    classification.type === "missing-secret-or-env"
+    && /Failed to fetch federated token from GitHub|write permissions to id-token/i.test(text)
+  ) {
+    return {
+      ...classification,
+      context: "GitHub OIDC id-token permission missing",
+      next: "Add `permissions: id-token: write` to the workflow or job that performs OIDC login, then rerun the failing job."
+    };
+  }
+
   if (
     classification.type === "missing-package-or-module"
     && /@tailwindcss\/postcss/i.test(text)
@@ -371,10 +442,92 @@ function buildNextAction(classification, lines) {
   return classification.next;
 }
 
+const PRIMARY_EVIDENCE_PATTERNS = {
+  "commit-message-lint": [
+    /commitlint/i,
+    /subject must not be .* \[subject-case\]/i,
+    /found \d+ problems?, \d+ warnings?/i,
+    /conventional-changelog\/commitlint/i
+  ],
+  "dependency-install-policy": [
+    /ERR_PNPM_IGNORED_BUILDS/i,
+    /pnpm approve-builds/i,
+    /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH/i,
+    /Cannot proceed with the frozen installation/i,
+    /settings\.[A-Za-z0-9_-]+.*doesn't match the value found in the lockfile/i,
+    /YN0028:/i,
+    /lockfile would have been modified by this install/i,
+    /immutable install/i
+  ],
+  "dependency-security-audit": [
+    /# npm audit report/i,
+    /Severity:\s+(low|moderate|high|critical)/i,
+    /github\.com\/advisories\/GHSA-/i,
+    /severity vulnerabilit/i
+  ],
+  "missing-secret-or-env": [
+    /Missing required.*(env|secret|environment)/i,
+    /Environment variable .* is required/i,
+    /Failed to fetch federated token from GitHub/i,
+    /write permissions to id-token/i
+  ],
+  "missing-package-or-module": [
+    /Cannot find module/i,
+    /Cannot find package/i,
+    /ERR_MODULE_NOT_FOUND/i,
+    /MODULE_NOT_FOUND/i,
+    /Require stack:/i
+  ],
+  "package-export-error": [
+    /ERR_PACKAGE_PATH_NOT_EXPORTED/i,
+    /Package subpath ['"].+['"] is not defined by ["']exports["']/i
+  ],
+  "playwright-failure": [
+    /@playwright\/test/i,
+    /Playwright Test did not expect test\.describe\(\) to be called here/i,
+    /No tests found/i,
+    /TimeoutError:.*locator/i,
+    /expect\(.*\)\.toBeVisible/i,
+    /playwright test/i
+  ],
+  "lint-or-typecheck": [
+    /eslint/i,
+    /prettier/i,
+    /TS\d{4}/,
+    /Type .* is not assignable/i
+  ],
+  "test-failure": [
+    /FAIL\s+[\w./-]+/i,
+    /AssertionError/i,
+    /^Error: .+/i,
+    /Expected .* Received/i,
+    /Tests:\s+\d+\s+failed/i
+  ]
+};
+
+function prioritizeEvidenceLines(lines, classification) {
+  const patterns = PRIMARY_EVIDENCE_PATTERNS[classification.type];
+  if (!patterns) return lines;
+
+  const primary = [];
+  const secondary = [];
+  for (const line of lines) {
+    if (patterns.some((pattern) => pattern.test(line))) {
+      primary.push(line);
+    } else {
+      secondary.push(line);
+    }
+  }
+
+  if (primary.length === 0) return lines;
+  return [...primary, ...secondary];
+}
+
 export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [], customRules = [] }) {
   const redacted = redactText(logText, redactPatterns);
-  const relevantLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
-  const classification = classifyFailure(relevantLines, customRules);
+  const extractedLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
+  const classification = classifyFailure(extractedLines, customRules);
+  const relevantLines = prioritizeEvidenceLines(extractedLines, classification);
 
   return {
     jobName,
