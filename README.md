@@ -53,6 +53,8 @@ Dogfood examples:
 
 Package and export errors can include contextual hints when the log is specific enough, for example a likely Tailwind CSS v4 migration issue or missing Tailwind v4 PostCSS adapter.
 
+Rule design notes are documented in [docs/rule-design.md](docs/rule-design.md). Core rules should stay broad and evidence-driven; repository-specific patterns should use `.ci-triage-lite.yml`.
+
 ## Why Deterministic First
 
 Most CI failures do not need a broad AI review. They need the right lines pulled out of a long log, a stable failure class, and a next action that does not change from run to run.
