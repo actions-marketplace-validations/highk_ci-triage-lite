@@ -97,11 +97,23 @@ const NOISE = [
   /##\[group\]/,
   /##\[endgroup\]/,
   /^Run /,
+  /^echo /,
+  /^exit \d+/,
   /^shell:/,
   /^env:/,
   /Download action repository/i,
   /Post job cleanup/i
 ];
+
+const ANSI_PATTERN = /[\u001B\u009B][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[a-zA-Z\d]*)*)?\u0007)|(?:(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))/g;
+const GITHUB_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\s+/;
+
+export function normalizeLogLine(line) {
+  return line
+    .replace(ANSI_PATTERN, "")
+    .replace(GITHUB_TIMESTAMP_PATTERN, "")
+    .trimEnd();
+}
 
 export function redactText(text, patterns = []) {
   let redacted = text;
@@ -119,7 +131,7 @@ export function redactText(text, patterns = []) {
 }
 
 export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
-  const lines = logText.split(/\r?\n/);
+  const lines = logText.split(/\r?\n/).map(normalizeLogLine);
   const scored = [];
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -130,7 +142,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     if (/error|failed|fatal|exception|traceback|assertion|timeout/i.test(line)) score += 4;
     if (/npm ERR!|ERR_PNPM|FAIL |TimeoutError|TS\d{4}|failed to solve/i.test(line)) score += 5;
     if (/warning|deprecated/i.test(line)) score += 1;
-    if (NOISE.some((pattern) => pattern.test(line))) score -= 2;
+    if (NOISE.some((pattern) => pattern.test(line.trim()))) score -= 4;
 
     if (score > 0) {
       const start = Math.max(0, index - 2);
@@ -147,7 +159,7 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
     if (seen.has(entry.index)) continue;
     seen.add(entry.index);
     const trimmed = entry.line.slice(0, 500);
-    if (trimmed.trim()) relevant.push(trimmed);
+    if (trimmed.trim() && !NOISE.some((pattern) => pattern.test(trimmed.trim()))) relevant.push(trimmed);
     if (relevant.length >= maxLines) break;
   }
 
@@ -191,6 +203,26 @@ export function classifyFailure(lines) {
   };
 }
 
+function extractFirstTestLocation(lines) {
+  const text = lines.join("\n");
+  const match = text.match(/([\w./-]+\.(?:spec|test)\.[cm]?[jt]sx?):(\d+)(?::\d+)?/);
+  if (!match) return "";
+  return `${match[1]}:${match[2]}`;
+}
+
+function buildNextAction(classification, lines) {
+  const testLocation = extractFirstTestLocation(lines);
+  if (classification.type === "playwright-failure" && testLocation) {
+    return `Reproduce with \`npx playwright test ${testLocation} --trace=on\`, then inspect the trace and selector state.`;
+  }
+
+  if (classification.type === "test-failure" && testLocation) {
+    return `Run the focused test around \`${testLocation}\`, inspect the assertion output, and confirm whether behavior or expectations changed.`;
+  }
+
+  return classification.next;
+}
+
 export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [] }) {
   const redacted = redactText(logText, redactPatterns);
   const relevantLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
@@ -199,6 +231,7 @@ export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, 
   return {
     jobName,
     ...classification,
+    next: buildNextAction(classification, relevantLines),
     relevantLines
   };
 }
