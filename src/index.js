@@ -1,4 +1,5 @@
 import { analyzeJobLog, renderMarkdown } from "./analyze.js";
+import { loadConfigRules } from "./config.js";
 import { summarizeWithOpenAI } from "./openai.js";
 import {
   appendStepSummary,
@@ -31,6 +32,7 @@ async function main() {
   const event = await readEvent();
   const issueNumber = event.pull_request?.number;
   const failedJobs = await listFailedJobs({ token, owner, repo, runId });
+  const customRules = await loadConfigRules();
 
   if (failedJobs.length === 0) {
     await appendStepSummary("## CI Triage Lite\n\nNo failed jobs found for this workflow run.\n");
@@ -44,7 +46,8 @@ async function main() {
       jobName: job.name,
       logText,
       maxLines: maxLogLines,
-      redactPatterns
+      redactPatterns,
+      customRules
     }));
   }
 

@@ -37,6 +37,22 @@ Dogfood result: https://github.com/highk/ci-triage-lite/pull/1#issuecomment-4500
 
 Package and export errors can include contextual hints when the log is specific enough, for example a likely Tailwind CSS v4 migration issue or missing Tailwind v4 PostCSS adapter.
 
+## Custom Rules
+
+Add `.ci-triage-lite.yml` at the repository root to classify project-specific failures before the built-in rules run.
+
+```yaml
+rules:
+  - match: "AcmeQueueTimeout"
+    type: acme-queue-timeout
+    cause: "The Acme queue timed out."
+    next: "Restart the Acme worker and retry the job."
+    context: "Acme worker"
+    severity: high
+```
+
+For the initial custom-rule support, CI Triage Lite reads a small YAML subset rather than full YAML syntax. Each rule uses one regex-style `match` string. `match`, `type`, `cause`, and `next` are required. `context` and `severity` are optional, and `severity` defaults to `medium`.
+
 ## Usage
 
 Add this job after your normal CI jobs:

@@ -217,18 +217,22 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
   return relevant;
 }
 
-export function classifyFailure(lines) {
+export function classifyFailure(lines, customRules = []) {
   const text = lines.join("\n");
   const matches = [];
 
-  for (const rule of RULES) {
+  for (const rule of [...customRules, ...RULES]) {
     const hitCount = rule.patterns.filter((pattern) => pattern.test(text)).length;
     if (hitCount > 0) {
       matches.push({ ...rule, hitCount });
     }
   }
 
-  matches.sort((a, b) => b.hitCount - a.hitCount);
+  matches.sort((a, b) => {
+    if (a.source === "custom" && b.source !== "custom") return -1;
+    if (a.source !== "custom" && b.source === "custom") return 1;
+    return b.hitCount - a.hitCount;
+  });
 
   if (matches.length === 0) {
     return {
@@ -244,6 +248,7 @@ export function classifyFailure(lines) {
   const classification = {
     type: best.type,
     severity: best.severity,
+    context: best.context,
     cause: best.cause,
     next: best.next,
     confidence: best.hitCount >= 2 ? "high" : "medium"
@@ -301,10 +306,10 @@ function buildNextAction(classification, lines) {
   return classification.next;
 }
 
-export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [] }) {
+export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [], customRules = [] }) {
   const redacted = redactText(logText, redactPatterns);
   const relevantLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
-  const classification = classifyFailure(relevantLines);
+  const classification = classifyFailure(relevantLines, customRules);
 
   return {
     jobName,
