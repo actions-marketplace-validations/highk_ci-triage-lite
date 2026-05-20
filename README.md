@@ -15,6 +15,12 @@ The core analysis runs inside GitHub Actions and does not require an AI API key.
 
 Developer preview. The current version supports deterministic failure classification, matrix dedupe, repository-specific custom rules, and optional OpenAI-compatible summaries.
 
+Initial scope:
+
+- Strongest built-in coverage today is for GitHub Actions projects using Node.js, TypeScript, npm/pnpm/yarn, package exports, and Playwright.
+- General rules also cover missing secrets, Docker build failures, network/registry failures, and broad test/lint/typecheck failures.
+- Other stacks can still use custom `.ci-triage-lite.yml` rules, but first-class Python, Ruby, Go, Rust, and JVM rule packs are future work.
+
 Dogfood examples:
 
 - Missing module classification: https://github.com/highk/tailwind-g-watch/pull/16#issuecomment-4501445898
@@ -28,16 +34,16 @@ Dogfood examples:
 - Redacts common token/secret patterns
 - Extracts relevant error lines
 - Removes recurring runner/setup noise from the report
-- Classifies common failures:
-  - dependency install failures
-  - dependency security audit failures
-  - test failures
-  - Playwright failures
-  - missing environment variables/secrets
-  - missing packages/modules
-  - Docker build failures
-  - lint/typecheck failures
+- Classifies common failures, with strongest built-in coverage for Node.js/TypeScript/Playwright projects:
+  - Node.js dependency install failures
+  - npm security audit failures
   - package export errors
+  - missing Node.js packages/modules
+  - Playwright failures
+  - TypeScript/ESLint/Prettier-style lint/typecheck failures
+  - generic test failures
+  - missing environment variables/secrets
+  - Docker build failures
   - network/registry failures
 - Applies repository-specific custom rules before built-in rules
 - Deduplicates repeated matrix failures
@@ -223,26 +229,6 @@ npm run lint
 ```
 
 For end-to-end dogfooding, use a separate test repository and add the workflow from the Usage section.
-
-## Product Direction
-
-The open-source Action should remain useful on its own. The paid product path is a hosted GitHub App that adds:
-
-- zero-YAML install
-- failure history
-- flaky failure detection
-- Slack alerts
-- team rules
-- repeated-failure GitHub issues
-- optional managed fix PRs
-
-Before a hosted product, the practical validation path is a fixed-price CI failure audit/setup service. See [docs/service-offer.md](docs/service-offer.md).
-
-## CI Failure Audit Requests
-
-For public repositories, open a [CI Failure Audit request](https://github.com/highk/ci-triage-lite/issues/new?template=ci_failure_audit.yml).
-
-For private repositories, private logs, or paid audit inquiries, email `astrail.tools@gmail.com`.
 
 ## License
 
