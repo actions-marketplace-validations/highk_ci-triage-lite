@@ -618,6 +618,32 @@ const TYPE_PRIORITY = new Map([
   ["test-failure", 10]
 ]);
 
+function toSelectionSet(values = []) {
+  return new Set(values.map((value) => String(value).trim()).filter(Boolean));
+}
+
+function normalizeRuleOptions(options = {}) {
+  return {
+    enabledGroups: toSelectionSet(options.enabledGroups),
+    disabledGroups: toSelectionSet(options.disabledGroups),
+    enabledRules: toSelectionSet(options.enabledRules),
+    disabledRules: toSelectionSet(options.disabledRules)
+  };
+}
+
+function ruleIdentityMatches(selection, rule) {
+  return selection.has(rule.id) || selection.has(rule.type);
+}
+
+function isRuleEnabled(rule, options) {
+  if (rule.source === "custom") return true;
+  if (ruleIdentityMatches(options.disabledRules, rule)) return false;
+  if (ruleIdentityMatches(options.enabledRules, rule)) return true;
+  if (options.disabledGroups.has(rule.group)) return false;
+  if (options.enabledGroups.size > 0) return options.enabledGroups.has(rule.group);
+  return true;
+}
+
 export function normalizeLogLine(line) {
   return line
     .replace(ANSI_PATTERN, "")
@@ -707,11 +733,13 @@ export function extractRelevantLines(logText, maxLines = DEFAULT_MAX_LINES) {
   return relevant;
 }
 
-export function classifyFailure(lines, customRules = []) {
+export function classifyFailure(lines, customRules = [], ruleOptions = {}) {
   const text = lines.join("\n");
   const matches = [];
+  const options = normalizeRuleOptions(ruleOptions);
 
   for (const rule of [...customRules, ...RULES]) {
+    if (!isRuleEnabled(rule, options)) continue;
     const hasRequiredEvidence = !rule.requiredPatterns || rule.requiredPatterns.some((pattern) => pattern.test(text));
     if (!hasRequiredEvidence) continue;
     if (rule.excludePatterns?.some((pattern) => pattern.test(text)) && !rule.requiredPatterns) continue;
@@ -1074,10 +1102,17 @@ function prioritizeEvidenceLines(lines, classification) {
   return [...primary, ...secondary];
 }
 
-export function analyzeJobLog({ jobName, logText, maxLines = DEFAULT_MAX_LINES, redactPatterns = [], customRules = [] }) {
+export function analyzeJobLog({
+  jobName,
+  logText,
+  maxLines = DEFAULT_MAX_LINES,
+  redactPatterns = [],
+  customRules = [],
+  ruleOptions = {}
+}) {
   const redacted = redactText(logText, redactPatterns);
   const extractedLines = extractRelevantLines(redacted, Number(maxLines) || DEFAULT_MAX_LINES);
-  const classification = classifyFailure(extractedLines, customRules);
+  const classification = classifyFailure(extractedLines, customRules, ruleOptions);
   const relevantLines = prioritizeEvidenceLines(extractedLines, classification);
 
   return {

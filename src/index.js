@@ -1,5 +1,5 @@
 import { analyzeJobLog, renderMarkdown } from "./analyze.js";
-import { loadConfigRules } from "./config.js";
+import { loadConfig, mergeRuleOptions, parseListInput } from "./config.js";
 import { summarizeWithOpenAI } from "./openai.js";
 import {
   appendStepSummary,
@@ -23,6 +23,12 @@ async function main() {
   const maxLogLines = Number(readInput("max-log-lines", "160"));
   const commentMode = readInput("comment-mode", "update");
   const redactPatterns = readInput("redact-patterns", "").split(/\r?\n/).filter(Boolean);
+  const inputRuleOptions = {
+    enabledGroups: parseListInput(readInput("enabled-rule-groups")),
+    disabledGroups: parseListInput(readInput("disabled-rule-groups")),
+    enabledRules: parseListInput(readInput("enabled-rules")),
+    disabledRules: parseListInput(readInput("disabled-rules"))
+  };
   const runId = process.env.GITHUB_RUN_ID;
 
   if (!token) throw new Error("github-token is required.");
@@ -32,7 +38,9 @@ async function main() {
   const event = await readEvent();
   const issueNumber = event.pull_request?.number;
   const failedJobs = await listFailedJobs({ token, owner, repo, runId });
-  const customRules = await loadConfigRules();
+  const config = await loadConfig();
+  const customRules = config.customRules;
+  const ruleOptions = mergeRuleOptions(config.ruleOptions, inputRuleOptions);
 
   if (failedJobs.length === 0) {
     await appendStepSummary("## CI Triage Lite\n\nNo failed jobs found for this workflow run.\n");
@@ -47,7 +55,8 @@ async function main() {
       logText,
       maxLines: maxLogLines,
       redactPatterns,
-      customRules
+      customRules,
+      ruleOptions
     }));
   }
 
